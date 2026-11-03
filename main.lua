@@ -60,7 +60,1064 @@ local FILTERS = {
   { id = "seen",    label = "SEEN ONLY" },
 }
 
+-- ------- GEN 3: a screen of its own, beside the cart's Pokedex
+--
+-- Everything above describes a Gen 1 screen. On Gen 3 none of it can run, and
+-- not because of a detail: there is no 320x288 surface to ask for (the frame
+-- is 240x160, src/core/game3/display.lua), no per-species palette zones
+-- (species art is pre-baked RGBA, docs/mod-api-gen3-compat.md:139-145), no
+-- `mod.content.icons` grid of nine shared shapes, and no Gen 1 start menu to
+-- rewire. What survives is the idea: a page of Pokemon you can see instead
+-- of a list of names.
+--
+-- So the Gen 3 branch is a second screen, not a port. It draws the cart's own
+-- species icons in full colour on Gen 3's stack (src/ui/game3/mod_ui.lua),
+-- and it replaces NOTHING: the cart's Pokedex keeps its entry pages, the
+-- Hoenn/Kanto list, AREA, CRY, SIZE, SEARCH and the caught splash. A opens
+-- that Pokedex on the species -- which is what the Gen 1 side does with
+-- DexEntryMenu, and the reason Useful Dex still stacks.
+--
+-- One structural difference from Gen 1 matters for anyone reading on: a mod
+-- screen on Gen 3 does not receive `handleInput` (the adapter's is empty,
+-- src/ui/game3/mod_ui.lua:26). The state polls `game.input` inside `update`,
+-- which is what the engine's own TextBox does there.
+
+local GEN3_SCREEN = "Gen3DexGrid"
+
+-- Gen 3's frame. With FULL SCREEN off the grid is laid out in it; with FULL
+-- SCREEN on it is laid out in a virtual frame cut from the window instead
+-- (see `frameFor`), and every draw below is the same code in both.
+local G3_W, G3_H = 240, 160
+
+-- GRID, the same two answers as on Gen 1 and 2: BIG draws the cart's 32x32
+-- party icon at scale 1, CLASSIC at three quarters and fits more of them.
+-- Pinch and wheel go further in: at 64 a cell is the size of the cart's
+-- own Pokedex picture, so from there it draws THAT picture -- at scale 1,
+-- then 2 -- instead of the icon. Every step is a whole scale of what it
+-- draws, so nothing is ever resampled into mush.
+local G3_CELL = { big = 32, classic = 24 }
+local G3_ZOOM = { 24, 32, 64, 128 }
+local G3_FRONT_AT = 64
+
+-- The DATA CARD: the species under the cursor, its front picture playing
+-- the cart's own animation. A band under the header when the frame is
+-- upright, a column on the left when it is wide.
+local G3_CARD_H, G3_CARD_W = 72, 92
+
+-- Header and footer, in frame pixels. FULL SCREEN gets a two-line header and
+-- a footer of buttons a finger can hit, because there it hides the engine's
+-- on-screen pad.
+local G3_HEAD, G3_FOOT = 16, 14
+local G3_HEAD_FS, G3_FOOT_FS = 30, 26
+
+-- Dark, so a species' own colours are the brightest thing on the screen. Gen
+-- 3 art is full colour and needs no palette zone; what it does need is a
+-- background that is not the same brightness as a Charizard.
+local G3_BG = { 0.07, 0.09, 0.13 }
+local G3_HEAD_C = { 0.13, 0.18, 0.25 }
+local G3_FOOT_C = { 0.05, 0.07, 0.10 }
+local G3_PICK = { 0.18, 0.26, 0.36 }
+local G3_LINE = { 0.85, 0.72, 0.32 }
+local G3_BTN = { 0.16, 0.22, 0.31 }
+local G3_TEXT = { fg = { 0.95, 0.97, 0.90, 1 }, shadow = { 0.06, 0.08, 0.11, 1 } }
+local G3_DIM  = { fg = { 0.62, 0.70, 0.76, 1 }, shadow = { 0.06, 0.08, 0.11, 1 } }
+
+-- A seen-but-uncaught species is drawn as a silhouette, the way the cart
+-- draws it: its own shape, none of its colours.
+local G3_GHOST = { 0.33, 0.38, 0.45 }
+
+-- The cart's party icons step between their two frames about every ten
+-- ticks; a grid of them at that rate is busy enough.
+local G3_ANIM_PERIOD = 10 / 60
+
+-- A save from before the cart wrote a Pokedex is not a dex with nothing in
+-- it; it is a dex nobody has read yet. Same table shape as Gen 3's own
+-- (src/core/game3/save_schema_firered.lua:230): seen, caught, owned.
+local function gen3_blank()
+  return { seen = {}, caught = {}, owned = {} }
+end
+
+-- Off the live game, never a version allow-list, and `mod.generation` is the
+-- harness seam a headless run uses instead of a booted game.
+local function gen3Boot(mod)
+  if mod.generation ~= nil then return mod.generation == 3 end
+  local ok, generation = pcall(function()
+    return require("src.core.GameVersion").generation()
+  end)
+  return ok and generation == 3
+end
+
+local function gen3(mod)
+  local FrlgFont = require("src.ui.game3.frlg_font")
+
+  local function opt(key, fallback)
+    local ok, value = pcall(function() return mod.options:get(key) end)
+    if not ok or value == nil then return fallback end
+    return value
+  end
+
+  -- The Gen 1/2 options that mean something on Gen 3, with the same names
+  -- and the same defaults -- the box mod's rule, and the reason every Gen 3
+  -- feature can be switched off. MENU ICONS, A OPENS and OW SPRITES are
+  -- absent: Gen 3's icons are all per-species already, A can only open the
+  -- cart's own Pokedex, and Wilds of Kanto is a Gen 1 mod. An option that
+  -- does nothing is a lie with a switch on it.
+  mod.options:define({
+    { key = "grid", label = "GRID", type = "choice", default = "big",
+      choices = { { "BIG", "big" }, { "CLASSIC", "classic" } } },
+    { key = "first", label = "FIRST FILTER", type = "choice", default = "all",
+      choices = {
+        { "ALL", "all" },
+        { "OWNED", "owned" },
+        { "MISSING", "missing" },
+        { "SEEN ONLY", "seen" },
+      } },
+    { key = "replace", label = "REPLACE DEX", type = "toggle", default = true },
+    { key = "menu", label = "START MENU", type = "toggle", default = true },
+    { key = "fullscreen", label = "FULL SCREEN", type = "toggle", default = true },
+    { key = "touch", label = "TOUCH", type = "toggle", default = true },
+    { key = "anim", label = "ANIMATE", type = "choice", default = "all",
+      choices = { { "ALL", "all" }, { "ONE", "one" }, { "OFF", "off" } } },
+    { key = "cry", label = "CRY ON CURSOR", type = "toggle", default = true },
+    -- the box mod's PKMN DATA CARD, here: on by default, off gives the
+    -- grid its room
+    { key = "card", label = "DATA CARD", type = "toggle", default = true },
+  })
+
+  -- The cell size: the save first, the option second. `mod.options` is
+  -- read-only, so a pinch lands in `mod.save` (its own key, `zoom3`: Gen 3
+  -- has steps Gen 1/2's `grid` does not) and GRID is where a fresh save
+  -- starts from.
+  local function cellChoice()
+    local okS, saved = pcall(function() return mod.save:get("zoom3") end)
+    if okS then
+      for _, c in ipairs(G3_ZOOM) do if c == saved then return c end end
+    end
+    return opt("grid", "big") == "classic" and G3_CELL.classic or G3_CELL.big
+  end
+
+  local function setCellChoice(cell)
+    pcall(function() mod.save:set("zoom3", cell) end)
+    return cellChoice() == cell
+  end
+
+  local function cardOn() return opt("card", true) ~= false end
+
+  local function fullOn() return opt("fullscreen", true) ~= false end
+  local function touchOn() return opt("touch", true) ~= false end
+
+  local function fill(x, y, w, h, c, a)
+    love.graphics.setColor(c[1], c[2], c[3], a or 1)
+    love.graphics.rectangle("fill", x, y, w, h)
+  end
+
+  local function label(text, x, y, colors, small)
+    pcall(FrlgFont.draw, text, x, y, { small = small ~= false, colors = colors or G3_TEXT })
+  end
+
+  local function measure(text)
+    local ok, w = pcall(FrlgFont.measure, text, { small = true })
+    if ok and type(w) == "number" then return w end
+    return #tostring(text) * 6
+  end
+
+  -- ------- the dex, as data
+  --
+  -- `Dex` is the cart's own reader (src/core/game3/dex.lua): isSeen/isCaught
+  -- over `save.dex`, one call per cell. Nothing here counts bits by hand.
+  local Dex = require("src.core.game3.dex")
+  local Pokemon3 = require("src.core.game3.pokemon")
+
+  -- The live session first: `game.save` is Schema.toSaveTable(session), a
+  -- table built at load (src/core/Game3.lua:295), and a dex the session
+  -- grows after that is not in it.
+  local function dexOf(game)
+    local dex = (type(game.session) == "table" and game.session.dex) or (game.save or {}).dex
+    if type(dex) ~= "table" then return gen3_blank() end
+    dex.seen = dex.seen or {}
+    dex.caught = dex.caught or dex.owned or {}
+    return dex
+  end
+
+  local function sessionOf(game)
+    return game.session or game.save or {}
+  end
+
+  -- The roster is the national dex, cut down to the regional one until the
+  -- player has unlocked the national dex -- which is what both carts do, one
+  -- through a flag and the other through a var (Dex.nationalEnabled). Where
+  -- the packs are not readable at all (a headless run with no cart data) the
+  -- answer is the national list rather than an empty grid.
+  local function roster(session, national)
+    local version = type(session) == "table" and session.version or nil
+    local out = {}
+    local function inRegional(sp)
+      local ok, n = pcall(Dex.regionalNumber, sp, version)
+      return ok and n or nil
+    end
+    for nat = 1, 386 do
+      local okS, sp = pcall(Pokemon3.speciesFromNational, nat)
+      if okS and sp then
+        local num = national and nat or inRegional(sp)
+        if num then out[#out + 1] = { nat = nat, species = sp, num = num } end
+      end
+    end
+    if #out == 0 and not national then return roster(session, true) end
+    table.sort(out, function(a, b)
+      if a.num ~= b.num then return a.num < b.num end
+      return a.nat < b.nat
+    end)
+    return out
+  end
+
+  local function nameOf(species)
+    local ok, name = pcall(Pokemon3.name, species)
+    if ok and type(name) == "string" and name ~= "" then return name end
+    return "-----"
+  end
+
+  -- ------- the frame: the cart's 240x160, or the whole window
+  --
+  -- Gen 3's frame is a fixed 240x160 with no seam to grow it, so FULL SCREEN
+  -- does what the box mod's ALL BOXES does: it draws over the whole window
+  -- through the official render.hud hook (Game3:_drawHud, window units)
+  -- while this screen stays on the cart's stack underneath. The window is
+  -- whatever the device is -- a desktop, or a phone held upright -- so the
+  -- grid is laid out from its size: a whole scale `k` that keeps the short
+  -- side at least 240 frame pixels (an icon at 32k is crisp), and as many
+  -- columns and rows as that frame holds. A portrait phone gets a tall
+  -- grid, a desktop a wide one.
+  local function windowSize()
+    local ok, w, h = pcall(function() return require("src.render.GameViewport").dimensions() end)
+    if ok and type(w) == "number" and type(h) == "number" and w > 0 and h > 0 then return w, h end
+    return 1280, 960 -- headless: a desktop window's worth
+  end
+
+  local function frameFor(full, w, h)
+    if not full then return { k = 1, ox = 0, oy = 0, W = G3_W, H = G3_H, full = false } end
+    w, h = w or 0, h or 0
+    if w <= 0 or h <= 0 then w, h = windowSize() end
+    local k = math.max(1, math.floor(math.min(w, h) / G3_W))
+    local W, H = math.floor(w / k), math.floor(h / k)
+    return { k = k, W = W, H = H, full = true, ww = w, wh = h,
+             ox = math.floor((w - W * k) / 2), oy = math.floor((h - H * k) / 2) }
+  end
+
+  local function layoutFor(frame, want)
+    local head = frame.full and G3_HEAD_FS or G3_HEAD
+    local foot = frame.full and G3_FOOT_FS or G3_FOOT
+    -- the card takes a band (upright) or a column (wide), FULL SCREEN only:
+    -- the cart's 240x160 has no room to spare for it
+    local card
+    if frame.full and cardOn() then
+      if frame.H >= frame.W then
+        card = { x = 0, y = head, w = frame.W, h = G3_CARD_H }
+      else
+        card = { x = 0, y = head, w = G3_CARD_W, h = frame.H - head - foot }
+      end
+    end
+    local gx = (card and card.h ~= G3_CARD_H) and card.w or 0
+    local gy = (card and card.h == G3_CARD_H) and head + card.h or head
+    local gw, gh = frame.W - gx, frame.H - gy - foot
+    -- the biggest step up to the one asked for that still fits one cell
+    local cell = G3_ZOOM[1]
+    for _, c in ipairs(G3_ZOOM) do
+      if c <= (want or G3_CELL.big) and c <= gw and c <= gh then cell = c end
+    end
+    local cols = math.max(1, math.floor(gw / cell))
+    local rows = math.max(1, math.floor(gh / cell))
+    local L = {
+      cell = cell, cols = cols, rows = rows, per = cols * rows,
+      head = head, foot = foot, card = card,
+      x = gx + math.floor((gw - cols * cell) / 2),
+      y = gy + math.floor((gh - rows * cell) / 2),
+    }
+    -- FULL SCREEN's footer is buttons: PAGE at the ends, FILTER and CLOSE
+    -- between them -- with the pad hidden, a finger has no other B
+    if frame.full then
+      local by, bh = frame.H - foot + 3, foot - 6
+      local side = bh + 8
+      local mid = frame.W - 2 * (side + 8) - 8
+      local half = math.floor(mid / 2)
+      L.buttons = {
+        { id = "prev", x = 4, y = by, w = side, h = bh, text = "<" },
+        { id = "filter", x = side + 12, y = by, w = half, h = bh },
+        { id = "close", x = side + 16 + half, y = by, w = mid - half, h = bh, text = "CLOSE" },
+        { id = "next", x = frame.W - side - 4, y = by, w = side, h = bh, text = ">" },
+      }
+    end
+    return L
+  end
+
+  -- ------- WHAT'S NEW, Gen 3's own
+  --
+  -- Gen 1 and 2 have theirs in the VIEW panel; Gen 3's grid has no VIEW
+  -- panel, so it is a window on the grid: once per NEWS3_VERSION, the first
+  -- time the grid opens after an update or an install, and again on purpose
+  -- with START. Its own version and its own "seen" key, so the generations
+  -- never mark each other read. Bump NEWS3_VERSION when a page changes.
+  local NEWS3_VERSION = "0.22.0"
+  local NEWS3 = {
+    { title = "THE DEX GRID", lines = {
+      "POKeDEX on the START menu",
+      "opens every species as a",
+      "grid. A opens the game's",
+      "own POKeDEX on it.",
+      "SELECT filters, L/R pages." } },
+    { title = "FULL SCREEN", lines = {
+      "The grid fills the whole",
+      "window, a phone held",
+      "upright too: more rows,",
+      "the same pictures." } },
+    { title = "ZOOM IN", lines = {
+      "Pinch or the wheel zooms.",
+      "Close in, the cells show",
+      "the POKeDEX's own pictures.",
+      "Tap to point, tap again to",
+      "open; drag up/down: page." } },
+    { title = "THEY MOVE", lines = {
+      "Caught POKeMON move like",
+      "in the party, and the card",
+      "plays the one you are on.",
+      "ANIMATE: ALL, ONE, OFF." } },
+    { title = "OPTIONS", lines = {
+      "START > MODS > Gen 3 Dex >",
+      "OPTIONS turns any of this",
+      "off: FULL SCREEN, TOUCH,",
+      "ANIMATE, DATA CARD..." } },
+  }
+
+  local function newsSeen()
+    local ok, seen = pcall(function() return mod.save:get("newsSeen3") end)
+    return ok and seen == NEWS3_VERSION
+  end
+
+  -- ------- the screen
+
+  local Grid = {}
+  Grid.__index = Grid
+
+  local function filterIndex(id)
+    for i, f in ipairs(FILTERS) do if f.id == id then return i end end
+    return 1
+  end
+
+  local function newGrid(game)
+    return setmetatable({
+      game = game,
+      isOpaque = true,
+      gbaCanvas = true,   -- 240x160 is the frame, not a 160x144 corner of it
+      index = 0,
+      filter = filterIndex(opt("first", "all")),
+      pics = {},
+      clock = 0,
+      open = true,
+    }, Grid)
+  end
+
+  -- The bridge calls enter() once, after the push
+  -- (src/ui/game3/mod_ui.lua:65-66), and that is where the dex is read.
+  function Grid:enter()
+    self:rebuild()
+    if not newsSeen() then self.news = 1 end
+  end
+
+  -- The frame and the grid this screen is laid out in right now. Read on
+  -- every call, so a window turned on its side re-lays itself out.
+  function Grid:frame()
+    return frameFor(fullOn(), self.ww, self.wh)
+  end
+
+  function Grid:layout()
+    return layoutFor(self:frame(), cellChoice())
+  end
+
+  function Grid:current()
+    return self.entries and self.entries[self.index + 1]
+  end
+
+  function Grid:filterId()
+    return (FILTERS[self.filter] or FILTERS[1]).id
+  end
+
+  local function keep(filter, state)
+    if filter == "owned" then return state == "owned" end
+    if filter == "seen" then return state == "seen" end
+    if filter == "missing" then return state ~= "owned" end
+    return true
+  end
+
+  -- The dex is read again on every visit, and again after A came back from
+  -- the cart's Pokedex: a species caught in between has to appear.
+  function Grid:rebuild()
+    local game = self.game
+    local session = sessionOf(game)
+    local dex = dexOf(game)
+    local okN, national = pcall(Dex.nationalEnabled, session)
+    self.national = okN and national == true
+    self.all = roster(session, self.national)
+    self.seenCount, self.ownCount = 0, 0
+    for _, e in ipairs(self.all) do
+      e.state = "unknown"
+      if Dex.isCaught(dex, e.species) then
+        e.state = "owned"
+        self.ownCount = self.ownCount + 1
+        self.seenCount = self.seenCount + 1
+      elseif Dex.isSeen(dex, e.species) then
+        e.state = "seen"
+        self.seenCount = self.seenCount + 1
+      end
+    end
+    self:applyFilter(self.filter)
+  end
+
+  function Grid:applyFilter(n)
+    self.filter = n or self.filter
+    local id = self:filterId()
+    local out = {}
+    for _, e in ipairs(self.all or {}) do
+      if keep(id, e.state) then out[#out + 1] = e end
+    end
+    self.entries = out
+    if self.index > #out - 1 then self.index = math.max(0, #out - 1) end
+  end
+
+  function Grid:cycleFilter()
+    self:applyFilter((self.filter % #FILTERS) + 1)
+    self.index = 0
+  end
+
+  function Grid:move(delta)
+    local n = #(self.entries or {})
+    if n == 0 then return end
+    local i = self.index + delta
+    -- A grid that wraps reads as a list that ended; the cart's own list
+    -- clamps, and so does this.
+    if i < 0 then i = 0 end
+    if i > n - 1 then i = n - 1 end
+    if i ~= self.index then
+      self.index = i
+      self:announce()
+    end
+  end
+
+  function Grid:page(dir)
+    self:move(dir * self:layout().per)
+  end
+
+  -- Pinch and wheel drive GRID, the setting, so the change sticks.
+  function Grid:zoom(dir)
+    -- from the cell the screen actually shows, so a step never lands on a
+    -- size the window cannot hold and looks like it did nothing
+    local now, at = self:layout().cell, 1
+    for i, c in ipairs(G3_ZOOM) do if c == now then at = i end end
+    local next = G3_ZOOM[math.max(1, math.min(#G3_ZOOM, at + (dir > 0 and 1 or -1)))]
+    setCellChoice(next)
+  end
+
+  function Grid:announce()
+    if opt("cry", true) == false then return end
+    local e = self:current()
+    if not e then return end
+    pcall(function()
+      require("src.core.game3.audio").playCry(e.species, { noDuck = true })
+    end)
+  end
+
+  -- ------- A: the cart's Pokedex on this species
+  --
+  -- FireRed/LeafGreen keep the selection on the module itself, so landing on
+  -- the species is three field writes. Ruby/Sapphire/Emerald drive a
+  -- scene-kit state machine that cannot be entered from out here, so there
+  -- the cart's Pokedex opens on its own list -- one press further, not a
+  -- dead end. Both are `pcall`s: a field that stops existing must cost the
+  -- preselection, not the screen.
+  function Grid:openEntry()
+    local e = self:current()
+    if not e then return end
+    local game = self.game
+    local session = sessionOf(game)
+    local okS, Screens3 = pcall(require, "src.ui.game3.screens")
+    if not okS then return end
+    local okP, Pokedex = pcall(Screens3.get, "pokedex", session)
+    if not (okP and Pokedex and Pokedex.show) then return end
+    local dex = dexOf(game)
+    pcall(Pokedex.show, dex, { session = session })
+    self.away = true
+    pcall(function()
+      if Pokedex.selectedSpecies == nil then return end
+      Pokedex.selectedSpecies = e.species
+      Pokedex.mode = self.national and "national" or "kanto"
+      Pokedex.currentOrder = self.national and "numerical_national" or "numerical_kanto"
+      Pokedex.screen = "data"
+      Pokedex.page = "list"
+      Pokedex.dataPage = 1
+    end)
+  end
+
+  function Grid:close()
+    self.open = false
+    pcall(function() self.game.stack:pop() end)
+  end
+
+  function Grid:closeNews()
+    self.news = nil
+    pcall(function() mod.save:set("newsSeen3", NEWS3_VERSION) end)
+  end
+
+  function Grid:nextNews()
+    if (self.news or 1) >= #NEWS3 then return self:closeNews() end
+    self.news = self.news + 1
+  end
+
+  -- ------- input
+  --
+  -- Polled, not handed over: the Gen 3 mod-screen adapter has an empty
+  -- handleInput (src/ui/game3/mod_ui.lua:26) and the engine's TextBox polls
+  -- for the same reason. Held directions repeat, because a 386-species grid
+  -- walked one press at a time is a grid nobody uses.
+  local REPEAT_DELAY, REPEAT_RATE = 0.30, 0.06
+
+  function Grid:poll(input, name, dt, action)
+    if input:wasPressed(name) then
+      self.held = { name = name, t = 0 }
+      action()
+      return true
+    end
+    if self.held and self.held.name == name and input:isDown(name) then
+      self.held.t = self.held.t + (dt or 0)
+      if self.held.t >= REPEAT_DELAY then
+        local steps = math.floor((self.held.t - REPEAT_DELAY) / REPEAT_RATE) + 1
+        if steps > 0 then
+          self.held.t = REPEAT_DELAY - REPEAT_RATE
+          action()
+        end
+      end
+      return true
+    end
+    return false
+  end
+
+  function Grid:update(dt)
+    self.clock = self.clock + (dt or 0)
+    -- back from the cart's Pokedex: what was caught there shows here
+    if self.away then self.away = nil; self:rebuild() end
+    local input = self.game.input
+    if not input then return end
+    if self.news then
+      if input:wasPressed("b") then return self:closeNews() end
+      if input:wasPressed("a") or input:wasPressed("right") then return self:nextNews() end
+      if input:wasPressed("left") and self.news > 1 then self.news = self.news - 1 end
+      return
+    end
+    if input:wasPressed("b") then return self:close() end
+    if input:wasPressed("start") then self.news = 1; return end
+    if input:wasPressed("select") then return self:cycleFilter() end
+    if input:wasPressed("a") then return self:openEntry() end
+    local cols = self:layout().cols
+    self:poll(input, "left", dt, function() self:move(-1) end)
+    self:poll(input, "right", dt, function() self:move(1) end)
+    self:poll(input, "up", dt, function() self:move(-cols) end)
+    self:poll(input, "down", dt, function() self:move(cols) end)
+    if input:wasPressed("l") then self:page(-1) end
+    if input:wasPressed("r") then self:page(1) end
+  end
+
+  -- ------- drawing
+  --
+  -- Icons are the cart's own party icons (Pokemon.dexIcon -> 32x32 RGBA), not
+  -- the 64x64 battle pictures: a grid cell wants a 32-pixel sprite, and a 64
+  -- one drawn at three eighths is one cell of mush.
+  -- The cart's own Pokedex picture (64x64), the one its entry page shows.
+  function Grid:front(species)
+    self.fronts = self.fronts or {}
+    if self.fronts[species] ~= nil then return self.fronts[species] or nil end
+    local ok, pic = pcall(Pokemon3.dexFrontPic, species, 0, "dex")
+    self.fronts[species] = (ok and type(pic) == "table" and pic.image) and pic or false
+    return self.fronts[species] or nil
+  end
+
+  function Grid:pic(species)
+    if self.pics[species] ~= nil then return self.pics[species] or nil end
+    local ok, pic = pcall(Pokemon3.dexIcon, species, 0)
+    self.pics[species] = (ok and type(pic) == "table" and pic.image) and pic or false
+    return self.pics[species] or nil
+  end
+
+  -- An icon is a two-frame sheet (idle, moving) with a quad per frame
+  -- (src/core/game3/pokemon.lua:1627-1648) -- the same two frames the party
+  -- menu steps between. ANIMATE steps them here too: ALL for every caught
+  -- species, ONE for the one under the cursor, OFF for none.
+  function Grid:blit(pic, x, y, cell, frame)
+    local w = tonumber(pic.w) or 32
+    local scale = cell / (w > 0 and w or 32)
+    local quad = pic.quads and (pic.quads[frame or 0] or pic.quads[0])
+    if quad then
+      return pcall(love.graphics.draw, pic.image, quad, x, y, 0, scale, scale)
+    end
+    return pcall(love.graphics.draw, pic.image, x, y, 0, scale, scale)
+  end
+
+  function Grid:frameOf(e, under)
+    if e.state ~= "owned" then return 0 end
+    local anim = opt("anim", "all")
+    if anim == "off" or (anim == "one" and not under) then return 0 end
+    return math.floor(self.clock / G3_ANIM_PERIOD) % 2
+  end
+
+  -- Built once, on first use; nil where the renderer has no shaders (or
+  -- headless), and then the tint is the fallback.
+  local ghostShader
+  local function silhouette()
+    if ghostShader == nil then
+      local ok, sh = pcall(love.graphics.newShader, [[
+        vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
+          return vec4(color.rgb, Texel(tex, tc).a * color.a);
+        }
+      ]])
+      ghostShader = (ok and sh) or false
+    end
+    return ghostShader or nil
+  end
+
+  function Grid:drawCell(e, x, y, cell, under)
+    if cell >= G3_FRONT_AT and e.state ~= "unknown" then
+      local front = self:front(e.species)
+      if front then return self:drawFront(e, front, x, y, cell / 64) end
+    end
+    local pic = self:pic(e.species)
+    if pic and e.state == "owned" then
+      love.graphics.setColor(1, 1, 1, 1)
+      self:blit(pic, x, y, cell, self:frameOf(e, under))
+      return
+    elseif pic and e.state == "seen" then
+      -- a silhouette is the icon's alpha in one flat colour: a tint alone
+      -- only darkens the colours, it does not take them away
+      local shader = silhouette()
+      if shader then pcall(love.graphics.setShader, shader) end
+      love.graphics.setColor(G3_GHOST[1], G3_GHOST[2], G3_GHOST[3], 1)
+      self:blit(pic, x, y, cell, 0)
+      if shader then pcall(love.graphics.setShader) end
+      love.graphics.setColor(1, 1, 1, 1)
+      return
+    end
+    -- never seen, and (headless, or with no cart art) anything unpaintable:
+    -- a question mark, which is what the cart shows too
+    label("?", x + cell / 2 - 3, y + cell / 2 - 7, G3_DIM, true)
+  end
+
+  -- A front picture at a whole scale; a seen one as its silhouette.
+  function Grid:drawFront(e, front, x, y, scale)
+    local seen = e.state ~= "owned"
+    local shader = seen and silhouette() or nil
+    if shader then pcall(love.graphics.setShader, shader) end
+    if seen then love.graphics.setColor(G3_GHOST[1], G3_GHOST[2], G3_GHOST[3], 1)
+    else love.graphics.setColor(1, 1, 1, 1) end
+    pcall(love.graphics.draw, front.image, x, y, 0, scale, scale)
+    if shader then pcall(love.graphics.setShader) end
+    love.graphics.setColor(1, 1, 1, 1)
+  end
+
+  -- ------- the DATA CARD
+  --
+  -- The front picture of the species under the cursor plays the cart's own
+  -- animation once each time the cursor lands on a new one, as the summary
+  -- screen does (rse/summary_menu.lua watchMonAnim, and the box mod's card):
+  -- mon_anim stepped at the game's 60 a second. Where the cart has no
+  -- animation data (FireRed, LeafGreen), or ANIMATE is OFF, it stands still.
+  function Grid:animFront(e, front, cx, cy, scale)
+    if opt("anim", "all") == "off" or e.state ~= "owned" then return false end
+    local okA, MonAnim = pcall(require, "src.core.game3.mon_anim")
+    if not (okA and MonAnim.enabled and MonAnim.enabled()) then return false end
+    local a = self.cardAnim
+    if not a or a.species ~= e.species then
+      local sp = e.species
+      local sprite = MonAnim.newSprite(sp, { affineMode = "off", hFlip = false })
+      sprite.data[0] = sp
+      sprite.callback = function(sp_)
+        sp_.data[1] = 1
+        MonAnim.summary(sp_, sp, false)
+      end
+      a = { species = sp, sprite = sprite, last = self.clock }
+      self.cardAnim = a
+    end
+    local steps = math.min(8, math.floor((self.clock - a.last) * 60))
+    for _ = 1, steps do MonAnim.step(a.sprite, true) end
+    a.last = a.last + steps / 60
+    local pic = MonAnim.framePic(e.species, a.sprite.frame, false) or front
+    love.graphics.setColor(1, 1, 1, 1)
+    MonAnim.draw(a.sprite, pic.image, cx, cy, { scale = scale })
+    return true
+  end
+
+  function Grid:drawCard(card)
+    fill(card.x, card.y, card.w, card.h, G3_HEAD_C, 0.55)
+    local e = self:current()
+    if not e then return end
+    local wide = card.h ~= G3_CARD_H
+    -- the picture: 64 pixels, centred in its own square
+    local px, py = card.x + 4, card.y + 4
+    if wide then px = card.x + math.floor((card.w - 64) / 2) end
+    fill(px, py, 64, 64, G3_BG)
+    local front = e.state ~= "unknown" and self:front(e.species) or nil
+    if front then
+      local ok, drawn = pcall(self.animFront, self, e, front, px + 32, py + 32, 1)
+      if not (ok and drawn) then self:drawFront(e, front, px, py, 1) end
+    else
+      label("?", px + 29, py + 25, G3_DIM)
+    end
+    local no = string.format("No.%03d", e.num)
+    local name = e.state == "unknown" and "-----" or nameOf(e.species)
+    local state = ({ owned = "OWNED", seen = "SEEN" })[e.state] or "NOT MET"
+    if wide then
+      label(no, card.x + 4, py + 70, G3_DIM)
+      label(name, card.x + 4, py + 84, G3_TEXT)
+      label(state, card.x + 4, py + 98, G3_DIM)
+    else
+      label(no, px + 72, py + 6, G3_DIM)
+      label(name, px + 72, py + 22, G3_TEXT, false)
+      label(state, px + 72, py + 44, G3_DIM)
+    end
+  end
+
+  function Grid:drawNews(frame)
+    local page = NEWS3[self.news] or NEWS3[1]
+    local w = math.min(frame.W - 16, 224)
+    local h = 112
+    local x, y = math.floor((frame.W - w) / 2), math.floor((frame.H - h) / 2)
+    fill(0, 0, frame.W, frame.H, G3_BG, 0.75)
+    fill(x, y, w, h, G3_HEAD_C)
+    fill(x, y, w, 1, G3_LINE); fill(x, y + h - 1, w, 1, G3_LINE)
+    fill(x, y, 1, h, G3_LINE); fill(x + w - 1, y, 1, h, G3_LINE)
+    label(string.format("WHAT'S NEW %s  %d/%d", NEWS3_VERSION, self.news, #NEWS3), x + 8, y + 4, G3_DIM)
+    label(page.title, x + 8, y + 18, G3_TEXT)
+    for i, line in ipairs(page.lines) do
+      label(line, x + 8, y + 22 + i * 12, G3_TEXT)
+    end
+    label(self.news < #NEWS3 and "A: NEXT   B: CLOSE" or "A / B: CLOSE", x + 8, y + h - 16, G3_DIM)
+  end
+
+  -- Everything in frame pixels: the caller has already scaled to the frame.
+  function Grid:drawFrame(frame)
+    local L = layoutFor(frame, cellChoice())
+    self.lastLayout, self.lastFrame = L, frame
+    local W, H = frame.W, frame.H
+    fill(0, 0, W, H, G3_BG)
+    fill(0, 0, W, L.head, G3_HEAD_C)
+    fill(0, L.head - 1, W, 1, G3_LINE)
+    fill(0, H - L.foot, W, L.foot, G3_FOOT_C)
+
+    local total = #(self.entries or {})
+    local pageStart = math.floor(self.index / L.per) * L.per
+    for slot = 0, L.per - 1 do
+      local e = self.entries and self.entries[pageStart + slot + 1]
+      if not e then break end
+      local x = L.x + (slot % L.cols) * L.cell
+      local y = L.y + math.floor(slot / L.cols) * L.cell
+      local under = pageStart + slot == self.index
+      if under then fill(x + 1, y + 1, L.cell - 2, L.cell - 2, G3_PICK) end
+      self:drawCell(e, x, y, L.cell, under)
+    end
+
+    if L.card then self:drawCard(L.card) end
+
+    -- the cursor: a frame round its cell
+    local at = self.index - pageStart
+    local cx = L.x + (at % L.cols) * L.cell
+    local cy = L.y + math.floor(at / L.cols) * L.cell
+    love.graphics.setColor(G3_LINE[1], G3_LINE[2], G3_LINE[3], 1)
+    love.graphics.rectangle("line", cx + 0.5, cy + 0.5, L.cell - 1, L.cell - 1)
+
+    local e = self:current()
+    local name = (e and string.format("%03d", e.num) or "---") .. " " .. (e and nameOf(e.species) or "-----")
+    local counts = string.format("SEEN %03d  OWNED %03d", self.seenCount or 0, self.ownCount or 0)
+    local filter = (FILTERS[self.filter] or FILTERS[1]).label
+    local pages = math.max(1, math.ceil(total / L.per))
+    local where = string.format("%d/%d", math.floor(self.index / L.per) + 1, pages)
+
+    if frame.full then
+      label("DEX", 4, 2, G3_TEXT)
+      label(counts, W - measure(counts) - 4, 2, G3_DIM)
+      label(name, 4, 15, G3_TEXT)
+      label(where, W - measure(where) - 4, 15, G3_DIM)
+      for _, b in ipairs(L.buttons) do
+        fill(b.x, b.y, b.w, b.h, G3_BTN)
+        local text = b.text or filter
+        label(text, b.x + math.floor((b.w - measure(text)) / 2), b.y + math.floor(b.h / 2) - 7, G3_TEXT)
+      end
+    else
+      label("DEX", 4, 1, G3_TEXT)
+      label(counts, W - measure(counts) - 4, 1, G3_DIM)
+      label(name, 4, H - L.foot, G3_TEXT)
+      local right = filter .. " " .. where
+      label(right, W - measure(right) - 4, H - L.foot, G3_DIM)
+    end
+
+    if self.news then self:drawNews(frame) end
+    love.graphics.setColor(1, 1, 1, 1)
+  end
+
+  -- On the cart's 240x160 canvas. Under FULL SCREEN the hud draws over this
+  -- anyway, so it is the small grid only when FULL SCREEN is off.
+  function Grid:draw()
+    if fullOn() then
+      fill(0, 0, G3_W, G3_H, G3_BG)
+      return
+    end
+    self:drawFrame(frameFor(false))
+  end
+
+  -- Over the whole window, from render.hud.
+  function Grid:drawFull(vp)
+    local frame = frameFor(true, vp and vp.width, vp and vp.height)
+    self.ww, self.wh = frame.ww, frame.wh
+    love.graphics.push("all")
+    love.graphics.origin()
+    love.graphics.setScissor()
+    fill(0, 0, frame.ww, frame.wh, G3_BG)
+    love.graphics.translate(frame.ox, frame.oy)
+    love.graphics.scale(frame.k, frame.k)
+    self:drawFrame(frame)
+    love.graphics.pop()
+  end
+
+  function Grid:exit()
+    self.open = false
+  end
+
+  -- ------- which screen is on top
+  --
+  -- The cart's Pokedex is a layer of its own above this one
+  -- (src/ui/game3/pokedex.lua:214), so "ours is on top" is the cart's stack
+  -- saying so, never a flag of ours.
+  local live = nil
+
+  local function onTop(state)
+    local okS, Stack3 = pcall(require, "src.ui.game3.stack")
+    if not okS then return false end
+    local ok, top = pcall(Stack3.top)
+    return ok and type(top) == "table" and type(top.mod) == "table" and top.mod.state == state
+  end
+
+  local function showing()
+    return live ~= nil and live.open and onTop(live)
+  end
+
+  -- The engine's on-screen pad would sit over the lower half of a portrait
+  -- screen, so FULL SCREEN with TOUCH hides it while the grid is up and puts
+  -- it back as it was afterwards -- the box mod's rule. With TOUCH off it
+  -- stays: a phone with neither would have no way out.
+  local padGame, padWas
+  local function hidePad(game, hide)
+    local tc = (game or padGame) and (game or padGame).touchControls
+    if not tc then return end
+    if hide then
+      padGame = game or padGame
+      if padWas == nil then padWas = tc.enabled == nil and "nil" or tc.enabled end
+      tc.enabled = false
+      pcall(function() tc:reset() end)
+    elseif padWas ~= nil then
+      if padWas == "nil" then tc.enabled = nil else tc.enabled = padWas end
+      padWas = nil
+    end
+  end
+
+  mod.hooks:wrap("render.hud", function(next, game, vp)
+    next(game, vp)
+    local full = showing() and fullOn()
+    hidePad(game, full and touchOn())
+    if not full then return end
+    local ok, err = pcall(live.drawFull, live, vp)
+    if not ok then
+      pcall(love.graphics.setScissor)
+      if mod.log then pcall(function() mod.log:warn("dex grid: " .. tostring(err)) end) end
+    end
+  end)
+
+  -- ------- touch and wheel
+  --
+  -- Where a finger landed, in the frame the grid is laid out in. gameX/gameY
+  -- arrive in window units (src/core/Game3.lua:1139-1143): under FULL SCREEN
+  -- the frame is the window divided by k, otherwise Display.fit is how the
+  -- cart's 240x160 sits in it.
+  local function toFrame(grid, ev)
+    if fullOn() then
+      local f = frameFor(true, grid.ww, grid.wh)
+      local x, y = (ev.gameX - f.ox) / f.k, (ev.gameY - f.oy) / f.k
+      if x < 0 or y < 0 or x >= f.W or y >= f.H then return nil end
+      return x, y
+    end
+    local okD, Display = pcall(require, "src.core.game3.display")
+    local okV, Viewport = pcall(require, "src.render.GameViewport")
+    if not (okD and okV) then return nil end
+    local w, h = Viewport.dimensions()
+    local sx, ox, oy, _, _, sy = Display.fit(w, h)
+    if not sx then return nil end
+    local x, y = (ev.gameX - ox) / sx, (ev.gameY - oy) / (sy or sx)
+    if x < 0 or y < 0 or x >= G3_W or y >= G3_H then return nil end
+    return x, y
+  end
+
+  function Grid:tap(x, y)
+    if self.news then return self:nextNews() end
+    local L = layoutFor(frameFor(fullOn(), self.ww, self.wh), cellChoice())
+    for _, b in ipairs(L.buttons or {}) do
+      if x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h then
+        if b.id == "prev" then self:page(-1)
+        elseif b.id == "next" then self:page(1)
+        elseif b.id == "filter" then self:cycleFilter()
+        elseif b.id == "close" then self:close() end
+        return true
+      end
+    end
+    local c = L.card
+    if c and x >= c.x and x < c.x + c.w and y >= c.y and y < c.y + c.h then
+      self:openEntry()
+      return true
+    end
+    local col = math.floor((x - L.x) / L.cell)
+    local row = math.floor((y - L.y) / L.cell)
+    if col < 0 or col >= L.cols or row < 0 or row >= L.rows then return false end
+    local at = math.floor(self.index / L.per) * L.per + row * L.cols + col
+    if not (self.entries and self.entries[at + 1]) then return false end
+    -- one finger picks, a second on the same cell opens it -- the pattern the
+    -- Gen 1 grid already uses on a phone
+    if self.index == at then self:openEntry() else self.index = at; self:announce() end
+    return true
+  end
+
+  local fingers, pinch = {}, nil
+  local SLOP = 12
+
+  function Grid:pointer(ev)
+    local id = ev.id or "mouse"
+    local function count() local n = 0 for _ in pairs(fingers) do n = n + 1 end return n end
+    local function spread()
+      local a, b
+      for _, f in pairs(fingers) do if not a then a = f elseif not b then b = f end end
+      if not (a and b) then return nil end
+      return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)
+    end
+    if ev.phase == "pressed" then
+      fingers[id] = { x = ev.gameX, y = ev.gameY, x0 = ev.gameX, y0 = ev.gameY }
+      if count() == 2 then pinch = { d = spread() } end
+      return true
+    elseif ev.phase == "moved" then
+      local f = fingers[id]
+      if not f then return false end
+      f.x, f.y = ev.gameX, ev.gameY
+      if math.abs(f.x - f.x0) > SLOP or math.abs(f.y - f.y0) > SLOP then f.moved = true end
+      if pinch and count() == 2 then
+        local d = spread()
+        if d and pinch.d and pinch.d > 0 then
+          if d / pinch.d > 1.3 then self:zoom(1); pinch.d = d
+          elseif d / pinch.d < 0.77 then self:zoom(-1); pinch.d = d end
+        end
+      end
+      return true
+    elseif ev.phase == "released" or ev.phase == "cancelled" then
+      local f = fingers[id]
+      fingers[id] = nil
+      local wasPinch = pinch ~= nil
+      if count() == 0 then pinch = nil end
+      if ev.phase ~= "released" or wasPinch then return true end
+      -- a finger with no press seen (a mouse click delivered as one event)
+      -- is a tap where it was let go
+      f = f or { x0 = ev.gameX, y0 = ev.gameY, x = ev.gameX, y = ev.gameY }
+      if f.moved then
+        -- a drag pages: up is the next page, down the one before
+        local dy = (ev.gameY or f.y) - f.y0
+        if math.abs(dy) > SLOP then self:page(dy < 0 and 1 or -1) end
+        return true
+      end
+      local x, y = toFrame(self, ev)
+      if not x then return false end
+      return self:tap(x, y)
+    end
+    return false
+  end
+
+  mod.hooks:wrap("input.pointer", function(next, game, ev)
+    if not (ev and touchOn() and showing()) then return next(game, ev) end
+    -- under FULL SCREEN the grid covers the window and takes every finger;
+    -- on the small frame, only the ones that land on it
+    if not fullOn() and ev.insideGame == false then return next(game, ev) end
+    local ok, used = pcall(live.pointer, live, ev)
+    if not ok and mod.log then pcall(function() mod.log:warn("dex tap: " .. tostring(used)) end) end
+    if (ok and used) or fullOn() then return true end
+    return next(game, ev)
+  end)
+
+  mod.hooks:wrap("input.wheel", function(next, game, dy)
+    if not (touchOn() and showing() and type(dy) == "number" and dy ~= 0) then
+      return next(game, dy)
+    end
+    live:zoom(dy > 0 and 1 or -1)
+    return true
+  end)
+
+  mod.content.screens:register(GEN3_SCREEN, { new = function(game)
+    live = newGrid(game)
+    return live
+  end })
+
+  mod.exports.filters = FILTERS
+
+  -- ------- ways in
+  --
+  -- Same two as Gen 1: REPLACE DEX wraps the cart's POKeDEX row, otherwise a
+  -- DEX GRID row is added beside it. On Gen 3 the row carries an `onSelect`
+  -- that runs the cart's own dispatch (src/ui/game3/start_menu.lua:262), so
+  -- the wrap is a wrap and not a monkeypatch -- and the row is matched on
+  -- `id`, which the cart fixes, not on translated text.
+  local function openGrid(game)
+    -- an api 2 mod gets the legacy Screens.push from mod.ui, which has no
+    -- `game.stack` to push into on Gen 3 (src/ui/ModUI.lua:44-57). The
+    -- bridge is the same object an api 3 mod would be handed.
+    local okB, Bridge = pcall(require, "src.ui.game3.mod_ui")
+    if okB and Bridge and Bridge.push then
+      local ok, pushed = pcall(Bridge.push, game, GEN3_SCREEN)
+      if ok and pushed ~= nil and pushed ~= false then return true end
+      if mod.log then pcall(function() mod.log:warn("dex grid: %s", tostring(pushed)) end) end
+    end
+    return false
+  end
+
+  if opt("menu", true) then
+    mod.hooks:wrap("ui.start_menu.items", function(next, game, items)
+      local out = next(game, items)
+      if type(out) ~= "table" then return out end
+      local row
+      for _, item in ipairs(out) do
+        local text = tostring(item.label or "")
+        if item.id == "pokedex" or (text:find("POK") and text:find("DEX")) then
+          row = item
+          break
+        end
+      end
+      -- no row, no Pokedex, no grid: the row appears only once the cart has
+      -- handed one over, so its presence is the permission
+      if not row then return out end
+      if opt("replace", true) then
+        local vanilla = row.onSelect
+        row.onSelect = function(g, session)
+          if openGrid(g or game) then return end
+          if type(vanilla) == "function" then return vanilla(g, session) end
+        end
+        return out
+      end
+      out[#out + 1] = {
+        id = "dex_grid",
+        label = "DEX GRID",
+        onSelect = function(g) openGrid(g or game) end,
+      }
+      return out
+    end)
+  end
+end
+
 return function(mod)
+  if gen3Boot(mod) then return gen3(mod) end
   local Font = require("src.render.Font")
   local Assets = require("src.render.Assets")
   local Screens = require("src.ui.Screens")
@@ -1346,8 +2403,12 @@ return function(mod)
       end
 
       local okMenu, PartyMenu = pcall(require, "src.ui.PartyMenu")
-      if not okMenu or type(PartyMenu) ~= "table"
-         or type(PartyMenu.drawIcon) ~= "function" then
+      -- bound to a local once, and guarded here: Gen 3's party menu has no
+      -- `drawIcon` at all (src/ui/game3/party_menu.lua), so this path is Gen
+      -- 1 only and the answer when it is absent is "no icon", not an error
+      local drawIcon = okMenu and type(PartyMenu) == "table"
+        and PartyMenu.drawIcon or nil
+      if type(drawIcon) ~= "function" then
         return false
       end
 
@@ -1362,7 +2423,7 @@ return function(mod)
       -- the bobbing frame is chosen from the HP bar, and a dex entry is a
       -- species with no HP to read. counter = 0 for the same reason.
       if dim then love.graphics.setColor(1, 1, 1, DIM_SEEN) end
-      local drew = pcall(PartyMenu.drawIcon, game, { species = def.id },
+      local drew = pcall(drawIcon, game, { species = def.id },
         x + (cell - 16) / 2, y + (cell - 16) / 2, false, 0)
       love.graphics.setColor(1, 1, 1, 1)
       return drew

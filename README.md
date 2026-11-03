@@ -22,6 +22,65 @@ palettes described below — Gold is a Game Boy Color game and colours its own
 pictures, so that half of `BIG` is a Super Game Boy trick that does not
 apply there.
 
+## On Ruby, Sapphire, Emerald, FireRed and LeafGreen
+
+Checked in the suite and driven on Emerald in the real game; Ruby, Sapphire,
+FireRed and LeafGreen untested. The Gen 3 half of the mod is a screen of its own, on Gen 3's stack,
+beside the cart's Pokedex -- so a Gen 3 boot is never left without a Pokedex
+if this build does something wrong.
+
+| | |
+| --- | --- |
+| **START -> POKeDEX** | the grid, when `REPLACE DEX` is on |
+| **START -> DEX GRID** | the grid, when it is off -- the cart's own row keeps its own screen |
+| D-pad | move the cursor; held directions repeat |
+| **A** | the cart's Pokedex on that species (`DATA`, `AREA`, `CRY`, `SIZE` all live there) |
+| **SELECT** | step the filter: `ALL`, `OWNED`, `MISSING`, `SEEN ONLY` |
+| **L / R** | a page |
+| **B** | out |
+| **START** | WHAT'S NEW again (it opens by itself once per version) |
+| a finger | pick a cell; a second tap on the same cell opens it; drag up/down to page |
+| pinch / wheel | zoom: 24 and 32 are party icons, 64 and 128 the cart's own Pokedex pictures at scale 1 and 2; it sticks |
+
+With `FULL SCREEN` (on by default) the grid fills the whole window -- a phone
+held upright gets a tall grid, a desktop a wide one -- and, with `TOUCH` on,
+the on-screen pad steps aside for PAGE, FILTER and CLOSE buttons. A DATA
+CARD (above the grid upright, beside it wide) shows the species under the
+cursor with its front picture -- on Emerald playing its own animation -- and
+a tap on it opens the species. `DATA CARD` off gives the grid its room. Off, it
+sits in the cart's 240x160. Species are drawn from the cart's own party icons in their own
+colours. A species you have **met but not caught** is a silhouette in its own
+shape, and one you have never met is a `?`. The header counts what the cart
+counted -- `SEEN` and `OWNED` -- over the same list the cart's dex covers:
+the Hoenn dex on Ruby, Sapphire and Emerald until the national dex is
+unlocked, and all 386 after.
+
+The cart's Pokedex is untouched: its entry pages, its list, its AREA map, its
+CRY player and its SEARCH are all still one press from a cell. On FireRed and
+LeafGreen **A** lands on the species' page; on Ruby, Sapphire and Emerald the
+cart's own Pokedex opens on its list with the species selected, because that
+screen is a state machine the engine drives and a mod cannot enter it
+half-way.
+
+Options on Gen 3 are the Gen 1/2 ones that mean something there, with the
+same names and defaults -- `GRID`, `FULL SCREEN`, `TOUCH`, `ANIMATE` -- plus
+`FIRST FILTER`, `REPLACE DEX`, `START MENU` and `CRY ON CURSOR`; any of them
+turns its feature off. `MENU ICONS`, `A OPENS` and `OW SPRITES` are not
+offered: Gen 3's icons are all per-species, A can only open the cart's own
+Pokedex, and Wilds of Kanto is a Gen 1 mod. Caught Pokemon step their two
+party-icon frames (`ANIMATE` ALL / ONE / OFF).
+
+`tools/render_screen.lua` draws this screen too, without a ROM:
+
+```
+GEN3=1 OUT=/tmp/dex3 SHOTS=ALL,OWNED,MISSING \
+  POKEPORT_DATA_DIR=tests/fixture_data luajit mods/gen3_dex/tools/render_screen.lua
+python3 mods/gen3_dex/tools/rgb_to_png.py /tmp/dex3 240 160
+```
+
+The layout, the counts, the filters and the paging are real; the pictures and
+the font are stand-ins, because those come out of the ROM.
+
 ## Install
 
 Download `gen3_dex-<version>.zip` from [Releases](../../releases), then

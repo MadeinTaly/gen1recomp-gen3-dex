@@ -45,7 +45,9 @@ work without saying whose it is would be shabby, not because it is required.
 `GEN3 DEX` — are drawn procedurally in `main.lua`. No files, no imports,
 nobody else's pixels. They can be looked at without a ROM through
 `tools/render_screen.lua`, which draws the whole screen and writes the frames
-out.
+out. Its Gen 3 mode (`GEN3=1`) carries a 3x5 pixel font written for that tool,
+for the same reason: the cart's font is decoded from a ROM and a checkout
+without one has none.
 
 ## Borrowed from the box mod, if it is installed
 

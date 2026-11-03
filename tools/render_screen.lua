@@ -18,8 +18,15 @@
 package.path = "./?.lua;./?/init.lua;" .. package.path
 if not _G.love then _G.love = require("tests.love_stub") end
 
-local W = tonumber(os.getenv("DW") or "160")
-local H = tonumber(os.getenv("DH") or "144")
+-- GEN3=1 draws the Gen 3 screen instead: the frame is 240x160, the species
+-- art is full colour, and the font and the pictures come from the cart --
+-- neither of which exists in a checkout without a ROM. So that mode stubs
+-- two engine modules (below) and says so out loud: the layout, the counts,
+-- the filters and the cursor are what it is for.
+local GEN3 = os.getenv("GEN3") == "1"
+
+local W = tonumber(os.getenv("DW") or (GEN3 and "240" or "160"))
+local H = tonumber(os.getenv("DH") or (GEN3 and "160" or "144"))
 local OUT = os.getenv("OUT") or "/tmp/dex"
 
 local buf, cur = {}, { 1, 1, 1, 1 }
@@ -178,6 +185,10 @@ function G.draw(img, x, y, _, sx, sy)
       local r, g, b, a = img._d:byte(o + 1) / 255, img._d:byte(o + 2) / 255,
                          img._d:byte(o + 3) / 255, img._d:byte(o + 4) / 255
       r, g, b, a = through(r, g, b, a)
+      -- love multiplies a texture by the current colour; the screen draws a
+      -- seen-but-uncaught species as a silhouette that way, so the stub has
+      -- to do it too or every ghost looks caught
+      r, g, b = r * (cur[1] or 1), g * (cur[2] or 1), b * (cur[3] or 1)
       a = a * (cur[4] or 1)
       if a > 0 then
         for py = 0, step - 1 do
@@ -208,6 +219,188 @@ end
 local T = require("tests.modkit")
 local Data = require("src.core.Data")
 Data:load()
+
+-- ------- GEN 3
+--
+-- The same rasteriser, a different screen. Two engine modules are replaced
+-- because they are the cart: the font (an 8x8 glyph sheet decoded out of the
+-- ROM) and the species art. A 3x5 built-in font and a coloured disc per
+-- species put the LAYOUT on the page, which is the question a screen that
+-- only exists as code has to answer before anyone plays it.
+if GEN3 then
+  local glyphs = {}
+  local function def(ch, rows) glyphs[ch] = rows end
+  def("A", { ".#.", "#.#", "###", "#.#", "#.#" })
+  def("B", { "##.", "#.#", "##.", "#.#", "##." })
+  def("C", { ".##", "#..", "#..", "#..", ".##" })
+  def("D", { "##.", "#.#", "#.#", "#.#", "##." })
+  def("E", { "###", "#..", "##.", "#..", "###" })
+  def("F", { "###", "#..", "##.", "#..", "#.." })
+  def("G", { ".##", "#..", "#.#", "#.#", ".##" })
+  def("H", { "#.#", "#.#", "###", "#.#", "#.#" })
+  def("I", { "###", ".#.", ".#.", ".#.", "###" })
+  def("J", { "..#", "..#", "..#", "#.#", ".#." })
+  def("K", { "#.#", "#.#", "##.", "#.#", "#.#" })
+  def("L", { "#..", "#..", "#..", "#..", "###" })
+  def("M", { "#.#", "###", "###", "#.#", "#.#" })
+  def("N", { "#.#", "###", "###", "###", "#.#" })
+  def("O", { ".#.", "#.#", "#.#", "#.#", ".#." })
+  def("P", { "##.", "#.#", "##.", "#..", "#.." })
+  def("Q", { ".#.", "#.#", "#.#", "##.", ".##" })
+  def("R", { "##.", "#.#", "##.", "#.#", "#.#" })
+  def("S", { ".##", "#..", ".#.", "..#", "##." })
+  def("T", { "###", ".#.", ".#.", ".#.", ".#." })
+  def("U", { "#.#", "#.#", "#.#", "#.#", ".##" })
+  def("V", { "#.#", "#.#", "#.#", "#.#", ".#." })
+  def("W", { "#.#", "#.#", "###", "###", "#.#" })
+  def("X", { "#.#", "#.#", ".#.", "#.#", "#.#" })
+  def("Y", { "#.#", "#.#", ".#.", ".#.", ".#." })
+  def("Z", { "###", "..#", ".#.", "#..", "###" })
+  def("0", { "###", "#.#", "#.#", "#.#", "###" })
+  def("1", { ".#.", "##.", ".#.", ".#.", "###" })
+  def("2", { "##.", "..#", ".#.", "#..", "###" })
+  def("3", { "##.", "..#", ".#.", "..#", "##." })
+  def("4", { "#.#", "#.#", "###", "..#", "..#" })
+  def("5", { "###", "#..", "##.", "..#", "##." })
+  def("6", { ".##", "#..", "###", "#.#", "###" })
+  def("7", { "###", "..#", ".#.", ".#.", ".#." })
+  def("8", { "###", "#.#", "###", "#.#", "###" })
+  def("9", { "###", "#.#", "###", "..#", "##." })
+  def("?", { "##.", "..#", ".#.", "...", ".#." })
+  def("-", { "...", "...", "###", "...", "..." })
+  def(".", { "...", "...", "...", "...", ".#." })
+  def("/", { "..#", "..#", ".#.", "#..", "#.." })
+  def(" ", { "...", "...", "...", "...", "..." })
+
+  local function pixels(text, x, y)
+    for pass = 1, 2 do
+      for i = 1, #text do
+        local rows = glyphs[text:sub(i, i):upper()] or glyphs["?"]
+        for r = 1, 5 do
+          for c = 1, 3 do
+            if rows[r]:sub(c, c) == "#" then
+              local px_, py_ = x + (i - 1) * 4 + c - 1, y + r - 1
+              if pass == 1 then
+                blend(px_ + 1, py_ + 1, 0.05, 0.06, 0.09, 1)
+              else
+                blend(px_, py_, 0.96, 0.98, 0.92, 1)
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  package.loaded["src.ui.game3.frlg_font"] = {
+    draw = function(text, x, y) pixels(tostring(text), x, y) end,
+    measure = function(text) return #tostring(text) * 4 end,
+  }
+
+  -- a species is a coloured disc until the cart says otherwise
+  local function disc(species)
+    local hue = (species * 0.6180339887) % 1
+    local r = math.abs(hue * 6 - 3) - 1
+    local g = 2 - math.abs(hue * 6 - 2)
+    local b = 2 - math.abs(hue * 6 - 4)
+    r, g, b = math.max(0, math.min(1, r)), math.max(0, math.min(1, g)), math.max(0, math.min(1, b))
+    local w, h = 32, 32
+    local bytes = { string.char(0, 0, 0, w), string.char(0, 0, 0, h) }
+    for yy = 0, h - 1 do
+      for xx = 0, w - 1 do
+        local dx, dy = xx - 15.5, yy - 15.5
+        if dx * dx + dy * dy < 12 * 12 then
+          bytes[#bytes + 1] = string.char(
+            math.floor(r * 255), math.floor(g * 255), math.floor(b * 255), 255)
+        else
+          bytes[#bytes + 1] = string.char(0, 0, 0, 0)
+        end
+      end
+    end
+    local data = table.concat(bytes)
+    return { _w = w, _h = h, _d = data,
+             getWidth = function() return w end,
+             getHeight = function() return h end }
+  end
+  package.loaded["src.core.game3.pokemon"] = {
+    speciesFromNational = function(n) if n and n >= 1 and n <= 386 then return n end end,
+    regional = function() return nil end,
+    name = function(sp) return string.format("No.%03d", sp) end,
+    dexIcon = function(sp) return { image = disc(sp) } end,
+  }
+
+  local run = T.sdk.loadMods({ "mods/gen3_dex" },
+    { generation = 3, data = Data })
+  assert(#run.errors == 0, tostring(run.errors[1]))
+
+  local store = run.loader.modOptions.gen3_dex or {}
+  run.loader.modOptions.gen3_dex = store
+  store.menu = false          -- no start menu to hook here
+  store.cry = false           -- nothing to play through
+  -- FULL=1 lays the grid out in a DWxDH frame, the way FULL SCREEN lays it
+  -- out in a window cut by its scale: DW=270 DH=480 is a phone held upright
+  store.fullscreen = os.getenv("FULL") == "1"
+  store.grid = os.getenv("GRID") or "big"
+
+  -- seen: everything. caught: half, all, or none (OWNED=half|all|none)
+  local dex = { seen = {}, caught = {}, owned = {}, national = true }
+  local mode = os.getenv("OWNED") or "half"
+  local seenMode = os.getenv("SEEN") or "all"
+  for sp = 1, 386 do
+    if seenMode == "all" or (seenMode ~= "none" and sp % 3 ~= 0) then dex.seen[sp] = true end
+    if mode == "all" or (mode == "half" and sp % 2 == 0) then
+      dex.caught[sp] = true
+      dex.seen[sp] = true
+    end
+  end
+
+  local game = {
+    data = Data,
+    save = { version = "emerald", dex = dex },
+    session = { version = "emerald", dex = dex },
+    stack = { pop = function() end, top = function() return nil end },
+    input = { wasPressed = function() return false end, isDown = function() return false end },
+  }
+
+  local factory = Data.screens and Data.screens.Gen3DexGrid
+  assert(factory, "Gen3DexGrid is not registered -- is the mod loaded for Gen 3?")
+
+  os.execute("mkdir -p " .. OUT)
+  local shots = {}
+  for name in (os.getenv("SHOTS") or "ALL"):gmatch("[^,]+") do shots[#shots + 1] = name end
+
+  for _, name in ipairs(shots) do
+    local screen = factory.new(game)
+    screen:enter()
+    if name == "OWNED" then
+      while screen:filterId() ~= "owned" do screen:cycleFilter() end
+    elseif name == "MISSING" then
+      while screen:filterId() ~= "missing" do screen:cycleFilter() end
+    elseif name == "SEEN" then
+      while screen:filterId() ~= "seen" do screen:cycleFilter() end
+    end
+    -- PAGE=n puts the cursor on that page, which is how the paging is
+    -- checked without pressing a key 300 times
+    local page = tonumber(os.getenv("PAGE") or "1")
+    if page > 1 then screen:move((page - 1) * screen:layout().per) end
+    -- NEWS=n opens WHAT'S NEW on page n; otherwise it is read already
+    screen.news = tonumber(os.getenv("NEWS") or "")
+    local at = os.getenv("AT")
+    if at then screen:move(tonumber(at) - 1 - screen.index) end
+    clear()
+    local ok, err = pcall(function()
+      if store.fullscreen then
+        screen:drawFrame({ k = 1, ox = 0, oy = 0, W = W, H = H, full = true })
+      else
+        screen:draw()
+      end
+    end)
+    if not ok then print("FAILED " .. name .. ": " .. tostring(err)) end
+    writeRaw(OUT .. "/" .. name .. ".rgb")
+    print("rendered: " .. name)
+  end
+  return
+end
+
 -- both mods on ONE loader: that is what lets the Pokedex find the box mod
 -- through mod.find, which is the whole thing being looked at
 -- SOLO=1 carica il Pokedex da solo: e' cosi' che si guarda se sta in piedi

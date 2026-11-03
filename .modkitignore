@@ -2,3 +2,4 @@
 # engine modules, which reads as a private require against the shipped
 # archive (CONTRIBUTING-mods.md "What the PR must contain", 2).
 tests/gen3_dex_test.lua
+tests/gen3_grid_test.lua

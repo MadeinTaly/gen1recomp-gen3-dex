@@ -1,5 +1,98 @@
 # Changelog
 
+## 0.22.0 -- the Gen 3 grid
+
+The first release that loads on Gen 3. Checked in the suite and driven on
+Emerald in the real game (0.3.97, desktop and a 540x960 upright window);
+Ruby, Sapphire, FireRed and LeafGreen are untested.
+
+**Ruby, Sapphire, Emerald, FireRed and LeafGreen get a grid of their own.**
+Not a port: Gen 3's frame is 240x160, its species art is pre-baked full
+colour, and it has no palette zones, so nothing above survives the trip. What
+does survive is the idea. A page of the cart's own party icons -- as many
+as the window holds -- the cart's `seen`/`caught` flags read where the cart
+keeps them (`save.dex`, `src/core/game3/dex.lua`), and a met-but-never-caught
+species drawn as a silhouette in its own shape and none of its colours, which
+is what the cart does.
+
+**The cart's Pokedex replaces nothing.** Entry pages, the Hoenn/Kanto list,
+AREA, CRY, SIZE, SEARCH and the caught splash are all still there, because
+this screen is on Gen 3's own stack (`src/ui/game3/mod_ui.lua`) rather than
+in place of the cart's. **A** opens that Pokedex on the species. On FireRed
+and LeafGreen it lands on the entry page; on Ruby, Sapphire and Emerald the
+cart's Pokedex is a scene-kit state machine that cannot be entered from
+outside, so there it opens on its own list with the species one press away --
+not a dead end, one press less convenient.
+
+**REPLACE DEX means what it says.** The cart's `POKeDEX` row carries its own
+`onSelect` on Gen 3 (`src/ui/game3/start_menu.lua:262`), so the row is
+wrapped, not the menu. With it off, `DEX GRID` sits beside the cart's row and
+both work. With no `POKeDEX` row at all -- before the cart hands one over --
+the grid adds nothing, the same rule as on Gold.
+
+**On a par with Gen 1 and 2, the box mod's rule.** The Gen 1/2 options that
+mean something on the cart, with the same names and the same defaults:
+`GRID` (BIG, the cart's 32-pixel icon at scale 1, or CLASSIC at three
+quarters and more of them), `FULL SCREEN` (on), `TOUCH` (on), `ANIMATE`
+(ALL, ONE, OFF), plus `FIRST FILTER`, `REPLACE DEX`, `START MENU` and
+`CRY ON CURSOR`. Every Gen 3 feature can be switched off. `MENU ICONS`,
+`A OPENS` and `OW SPRITES` are absent on Gen 3: its icons are all
+per-species already, A can only open the cart's own Pokedex, and Wilds of
+Kanto is a Gen 1 mod -- each would be a switch that does nothing.
+
+**FULL SCREEN means full screen on Gen 3 too.** The cart's frame is a fixed
+240x160, so the grid draws over the whole window through the official
+`render.hud` hook while its screen stays on the cart's stack -- the same
+road the box mod's ALL BOXES takes. It is laid out from the window: a phone
+held upright gets a tall grid, a desktop a wide one, at a whole scale so the
+icons stay crisp. With TOUCH on, the engine's on-screen pad is hidden while
+the grid is up and put back as it was after, and the footer becomes PAGE,
+FILTER and CLOSE buttons a finger can hit. FULL SCREEN off keeps the grid in
+the cart's 240x160 (7x4 BIG, 10x5 CLASSIC).
+
+**Zoom in to the real pictures, and a card that plays them.** Pinch or the
+wheel step the cell through 24, 32, 64 and 128 pixels. At 24 and 32 a cell
+is the cart's party icon; at 64 a cell is the size of the cart's own
+Pokedex picture, so from there it draws THAT picture -- at scale 1, then 2,
+never resampled -- and a seen-only species is its silhouette. Above the
+grid on an upright screen, beside it on a wide one, a DATA CARD shows the
+species under the cursor: its front picture, number, name and OWNED / SEEN
+/ NOT MET, and on Emerald the picture plays the Pokemon's own front
+animation through the cart's mon_anim each time the cursor lands on a new
+one, as the summary screen does (FireRed and LeafGreen have no animation
+data; ANIMATE OFF keeps it still). A tap on the card opens the species.
+`DATA CARD` in the options turns it off and gives the grid its room.
+
+**Touch and wheel.** Tap to point, tap again to open the cart's Pokedex.
+Drag up or down to page. Pinch or the wheel zoom, and the zoom is kept in
+the mod's save (`zoom3`) so it sticks; `GRID` is where a fresh save starts.
+
+**They move.** Caught Pokemon step their two party-icon frames, the way the
+party menu does; seen ones stay still and dark. ANIMATE ONE moves only the
+one under the cursor. A seen-but-uncaught species is a true silhouette --
+the icon's shape in one flat colour, through a one-line shader -- not a
+darkened copy that still shows its colours.
+
+**Gen 3 gets its own WHAT'S NEW**: once per version, the first time the grid
+opens after an update or an install, five pages; START opens it again. It
+keeps its own "seen" mark (`newsSeen3`), apart from the Gen 1/2 one.
+
+**Fixes before anyone saw them.** `FIRST FILTER` was defined on Gen 3 and
+never read; the grid now opens on it. The dex is read from the live session
+first: `game.save` on Gen 3 is a table built at load, and a dex the session
+grows after that is not in it.
+
+**Input.** A Gen 3 mod screen is not handed `handleInput` (the adapter's is
+empty), so this one polls like the cart's own TextBox. Held directions
+repeat.
+
+**`tools/render_screen.lua` grew a `GEN3=1` mode** (`FULL=1 DW= DH=` for a
+full-screen frame, `GRID=classic`, `NEWS=n`): 240x160, the same
+rasteriser, with the cart's font and species art replaced by a built-in 3x5
+font and a coloured disc per species. The layout, the counts, the filters,
+the paging and the silhouettes are what it is for; the art is not, and the
+tool says so.
+
 ## 0.21.0 -- Crystal's own animation, and the menu icons get their colours
 
 **ANIMATE, and a calmer rate.** Twenty Crystal animations on one screen is a

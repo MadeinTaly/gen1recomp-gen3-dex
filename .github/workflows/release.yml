@@ -82,8 +82,11 @@ jobs:
         if: steps.check.outputs.exists == 'false'
         run: |
           engine="$RUNNER_TEMP/engine"
-          suite=$(ls tests/*_test.lua 2>/dev/null | head -1)
-          if [ -z "$suite" ]; then echo "no test suite found"; exit 1; fi
+          # EVERY suite, not the first one. `head -1` silently stopped running
+          # anything added after the alphabetically first file, which is how a
+          # Gen 3 suite can live in a repo and never run in CI.
+          suites=$(ls tests/*_test.lua 2>/dev/null)
+          if [ -z "$suites" ]; then echo "no test suite found"; exit 1; fi
           # The suite loads through the engine's headless loader, so it runs
           # from the engine root with this checkout mounted as the mod.
           mkdir -p "$engine/mods/${{ steps.mod.outputs.id }}"
@@ -92,7 +95,10 @@ jobs:
           # No ROM on a runner, so no generated data. The engine commits a
           # fixture dataset for exactly this: three species and two maps,
           # enough for the loader to come up and a mod to be exercised.
-          POKEPORT_DATA_DIR=tests/fixture_data luajit "mods/${{ steps.mod.outputs.id }}/$suite"
+          for suite in $suites; do
+            echo "== $suite"
+            POKEPORT_DATA_DIR=tests/fixture_data luajit "mods/${{ steps.mod.outputs.id }}/$suite"
+          done
 
       - name: Publish
         if: steps.check.outputs.exists == 'false'
