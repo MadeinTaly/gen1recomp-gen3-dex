@@ -24,10 +24,6 @@ apply there.
 
 ## On Ruby, Sapphire, Emerald, FireRed and LeafGreen
 
-![The six drawn skins: TEAL, CRIMSON, POCKET, NEON, SAKURA and DEX](docs/gen3-skins.png)
-
-*The skins only, on an empty grid: this picture is all the mod's own art, with none of the game's in it. In your game the cells hold the Pokemon from your own ROM.*
-
 Checked in the suite and driven in the real game on Emerald and LeafGreen; Ruby,
 Sapphire and FireRed untested. The Gen 3 half of the mod is a screen of its own, on Gen 3's stack,
 beside the cart's Pokedex -- so a Gen 3 boot is never left without a Pokedex

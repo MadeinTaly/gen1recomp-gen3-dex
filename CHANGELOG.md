@@ -7,7 +7,7 @@ wear TEAL, CRIMSON, POCKET, NEON, SAKURA, DEX or PLAIN (the flat dark screen): h
 data card, cells and buttons. START, or a finger on the header, opens a small menu
 with SKIN and WHAT'S NEW; the skin changes as you step through it and is kept in
 the save. It is not an option row: the screen is where you can see what you are
-choosing. The art is AI-generated (LICENSE-ART.md).
+choosing.
 
 Everything the keys or the wheel scroll, a finger scrolls too.
 
