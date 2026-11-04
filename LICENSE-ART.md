@@ -38,6 +38,6 @@ Nothing here restricts play. Install it, stream it, record it, take
 screenshots, write about it. This asks one thing: do not sell somebody else's
 Pokémon nostalgia back to them.
 
-The Gen 3 skins in `assets/gen3/` are under the same terms. They were made
-with an image tool from a layout drawn for this mod, then cut to size by hand;
-none of it is taken from a ROM.
+The Gen 3 skins in `assets/gen3/` are original art made for this mod and are
+under the same terms. They were drawn to a screen layout written for this mod
+and cut to size by hand; none of it is taken from a ROM.
