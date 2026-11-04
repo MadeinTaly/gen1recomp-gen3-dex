@@ -15,7 +15,7 @@ return {
       "SELECT cycles ALL / OWNED / MISSING / SEEN ONLY, which is the fastest way to see what you are still short of",
       "GRID BIG asks the renderer for a 320x288 surface so a 56x56 battle pic draws at scale 1, undamaged",
       "on Gold, GRID BIG draws the same 320x288 grid through Gold's own widescreen contract (drawsWidescreen/drawWidescreen) instead of uiSize() -- with no per-species palette zones, since Gold colours itself and never asks a state for them",
-      "on Ruby, Sapphire, Emerald, FireRed and LeafGreen: a grid of the cart's own icons beside the cart's Pokedex, FULL SCREEN laid out from the window (an upright phone included), touch, pinch and wheel zoom down to the cart's own Pokedex pictures at scale 1 and 2, and a DATA CARD playing the selected Pokemon's front animation on Emerald",
+      "on Ruby, Sapphire, Emerald, FireRed and LeafGreen: a grid of the cart's own icons beside the cart's Pokedex, FULL SCREEN laid out from the window (an upright phone included), touch, pinch and wheel zoom down to the cart's own Pokedex pictures at scale 1 and 2, and a DATA CARD playing the selected Pokemon's front animation on Emerald, and seven skins chosen on the screen with START or a tap on the header",
     },
     changed = {
       "REPLACE DEX (on) points the START menu's POKeDEX row at this grid; off leaves the engine's list alone and adds a separate DEX GRID row instead",

@@ -3,3 +3,5 @@
 # archive (CONTRIBUTING-mods.md "What the PR must contain", 2).
 tests/gen3_dex_test.lua
 tests/gen3_grid_test.lua
+# The README's picture, not part of the mod.
+docs/gen3-skins.png

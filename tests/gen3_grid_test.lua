@@ -111,9 +111,29 @@ do
   local again = screenWith(nil)
   T.eq(again.news, nil, "the next open goes straight to the grid")
   press("start"); again:update(0); release()
-  T.eq(again.news, 1, "START opens it again on purpose")
+  T.check(again.menu ~= nil, "START opens the screen's menu")
+  press("down"); again:update(0); release()
+  press("a"); again:update(0); release()
+  T.eq(again.news, 1, "and its WHAT'S NEW opens it again on purpose")
+  T.eq(again.menu, nil, "in place of the menu")
   for _ = 1, 10 do press("a"); again:update(0); release() end
   T.eq(again.news, nil, "A through the last page closes it")
+
+  -- SKIN, on the screen: it changes on the spot, it is kept in the save, and
+  -- it goes round to PLAIN and back
+  saved.skin3 = nil
+  press("start"); again:update(0); release()
+  press("right"); again:update(0); release()
+  T.eq(saved.skin3, "crimson", "RIGHT on SKIN is the next skin, kept in the mod's save")
+  T.check(again.index == 0, "and the grid behind has not moved")
+  press("left"); again:update(0); release()
+  T.eq(saved.skin3, "teal", "LEFT goes back")
+  press("left"); again:update(0); release()
+  T.eq(saved.skin3, "plain", "and round to PLAIN")
+  press("b"); again:update(0); release()
+  T.eq(again.menu, nil, "B closes the menu")
+  T.eq(pops, 0, "and not the grid")
+  saved.skin3 = nil
 end
 
 -- ------- FIRST FILTER is the filter the grid opens on
@@ -428,12 +448,35 @@ do
   s:update(0)
   T.eq(s.away, nil, "it reads the dex again when it is back on top")
 
-  -- a drag up is the next page
-  s.index = 0
+  -- a drag follows the finger, a row per cell, while the finger is still down
+  s.index, s.top = 0, 0
+  poke.shown = nil
   Runtime.call("input.pointer", function() return false end, g, at(100, 200, "pressed"))
-  Runtime.call("input.pointer", function() return false end, g, at(100, 120, "moved"))
-  Runtime.call("input.pointer", function() return false end, g, at(100, 120, "released"))
-  T.eq(s.index, L.per, "a drag up turns the page")
+  Runtime.call("input.pointer", function() return false end, g, at(100, 180, "moved"))
+  T.eq(s.top, 0, "a short drag has not scrolled yet")
+  Runtime.call("input.pointer", function() return false end, g, at(100, 136, "moved"))
+  T.eq(s.top, 2 * L.cols, "two cells of drag up is two rows, before letting go")
+  T.eq(s.index, 2 * L.cols, "and the cursor is carried along, in its column")
+  Runtime.call("input.pointer", function() return false end, g, at(100, 136, "released"))
+  T.check(not poke.shown, "letting go of a drag is not a tap")
+  Runtime.call("input.pointer", function() return false end, g, at(100, 100, "pressed"))
+  Runtime.call("input.pointer", function() return false end, g, at(100, 132, "moved"))
+  Runtime.call("input.pointer", function() return false end, g, at(100, 132, "released"))
+  T.eq(s.top, L.cols, "a drag down scrolls back")
+  for _ = 1, 2 do
+    Runtime.call("input.pointer", function() return false end, g, at(100, 100, "pressed"))
+    Runtime.call("input.pointer", function() return false end, g, at(100, 200, "moved"))
+    Runtime.call("input.pointer", function() return false end, g, at(100, 200, "released"))
+  end
+  T.eq(s.top, 0, "and stops at the top")
+  for _ = 1, 40 do
+    Runtime.call("input.pointer", function() return false end, g, at(100, 300, "pressed"))
+    Runtime.call("input.pointer", function() return false end, g, at(100, 100, "moved"))
+    Runtime.call("input.pointer", function() return false end, g, at(100, 100, "released"))
+  end
+  T.eq(s.top, s:maxFirst(L), "and at the bottom")
+  T.check(s.index >= s.top and s.index < s.top + L.per, "with the cursor on screen")
+  s.index, s.top = 0, 0
 
   -- the wheel steps the zoom, through the save, and it sticks
   Runtime.call("input.wheel", function() return false end, g, -1)
@@ -473,6 +516,24 @@ do
   local idx = s.index
   T.eq(tap(cx + L.cell, cy), false, "a finger over the cart's Pokedex is the cart's")
   T.eq(s.index, idx, "and moves nothing here")
+  -- and a drag on it is the d-pad, through mod.input
+  local tapped = {}
+  g.input.sourcePress = function(_, btn) tapped[#tapped + 1] = btn end
+  g.input.sourceRelease = function() end
+  local function win(fx, fy, phase) return { phase = phase, gameX = fx, gameY = fy, id = 7 } end
+  local w1, h1 = 540, 960
+  local Display = require("src.core.game3.display")
+  local sc, dox, doy = Display.fit(w1, h1)
+  if sc then
+    local cx0, cy0 = dox + 120 * sc, doy + 100 * sc
+    Runtime.call("input.pointer", function() return false end, g, win(cx0, cy0, "pressed"))
+    Runtime.call("input.pointer", function() return false end, g, win(cx0, cy0 - 20 * sc, "moved"))
+    T.eq(tapped[1], "down", "dragging the cart's list up is DOWN")
+    Runtime.call("input.pointer", function() return false end, g, win(cx0, cy0, "moved"))
+    T.eq(tapped[2], "up", "and back is UP")
+    T.eq(Runtime.call("input.pointer", function() return false end, g, win(cx0, cy0, "released")), true,
+      "letting go of that drag is no tap on the cart")
+  end
   hud()
   T.eq(tc.enabled, true, "and the pad is back for the cart's screen")
   Stack3.pop("pokedex")

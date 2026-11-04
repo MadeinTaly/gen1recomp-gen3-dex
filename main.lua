@@ -121,6 +121,8 @@ local G3_LINE = { 0.85, 0.72, 0.32 }
 local G3_BTN = { 0.16, 0.22, 0.31 }
 local G3_TEXT = { fg = { 0.95, 0.97, 0.90, 1 }, shadow = { 0.06, 0.08, 0.11, 1 } }
 local G3_DIM  = { fg = { 0.62, 0.70, 0.76, 1 }, shadow = { 0.06, 0.08, 0.11, 1 } }
+-- on a skin's coloured panels the grey is lost, so the second voice is paler
+local G3_DIM_SKIN = { fg = { 0.84, 0.88, 0.90, 1 }, shadow = { 0.06, 0.08, 0.11, 1 } }
 
 -- A seen-but-uncaught species is drawn as a silhouette, the way the cart
 -- draws it: its own shape, none of its colours.
@@ -205,6 +207,100 @@ local function gen3(mod)
 
   local function fullOn() return opt("fullscreen", true) ~= false end
   local function touchOn() return opt("touch", true) ~= false end
+
+  -- ------- the skin: one atlas of nine-slice pieces, drawn at whole frame
+  -- pixels. { x, y, w, h, border } in the atlas. A piece that cannot load
+  -- leaves the flat screen, which is what PLAIN is anyway.
+  local SKIN = {
+    header = { 0, 0, 258, 23, 8 },
+    window = { 0, 24, 54, 52, 4 },
+    plate = { 0, 77, 187, 49, 4 },
+    cell = { 0, 127, 27, 25, 2 },
+    button = { 0, 153, 29, 18, 4 },
+    panel = { 0, 172, 34, 34, 13 },
+  }
+  -- The same cut for every skin, one atlas each. PLAIN is the flat dark
+  -- screen. Chosen on the screen (START), where you can see it: a second
+  -- switch in the settings would be a second answer to the same question.
+  local SKINS = {
+    { id = "teal", label = "TEAL", tile = { 207, 13, 29 } },
+    { id = "crimson", label = "CRIMSON", tile = { 207, 13, 17 } },
+    { id = "pocket", label = "POCKET", tile = { 207, 13, 16 } },
+    { id = "neon", label = "NEON", tile = { 207, 13, 17 } },
+    { id = "sakura", label = "SAKURA", tile = { 207, 13, 36 } },
+    { id = "gadget", label = "DEX", tile = { 207, 13, 31 } },
+    { id = "plain", label = "PLAIN" },
+  }
+  local function skinAt()
+    local ok, saved = pcall(function() return mod.save:get("skin3") end)
+    if ok then
+      for i, e in ipairs(SKINS) do if e.id == saved then return i, e end end
+    end
+    return 1, SKINS[1]
+  end
+
+  local function stepSkin(dir)
+    local i = skinAt()
+    pcall(function() mod.save:set("skin3", SKINS[(i - 1 + dir) % #SKINS + 1].id) end)
+  end
+
+  local skinImgs = {}
+  local function skinImage()
+    local _, e = skinAt()
+    if e.id == "plain" then return nil end
+    if skinImgs[e.id] == nil then
+      local ok, img = pcall(function() return mod.assets:image("assets/gen3/skin_" .. e.id .. ".png") end)
+      skinImgs[e.id] = (ok and img) or false
+      if skinImgs[e.id] then pcall(function() img:setFilter("nearest", "nearest") end) end
+    end
+    return skinImgs[e.id] or nil
+  end
+  local function skinOn(frame)
+    return frame.full and skinImage() ~= nil
+  end
+
+  local quad
+  local function piece(img, sx, sy, sw, sh, x, y, w, h)
+    if sw <= 0 or sh <= 0 or w <= 0 or h <= 0 then return end
+    local iw, ih = img:getDimensions()
+    if quad then quad:setViewport(sx, sy, sw, sh, iw, ih)
+    else quad = love.graphics.newQuad(sx, sy, sw, sh, iw, ih) end
+    love.graphics.draw(img, quad, x, y, 0, w / sw, h / sh)
+  end
+
+  local function nine(name, x, y, w, h, hollow)
+    local img = skinImage()
+    if not img then return end
+    local a = SKIN[name]
+    local ax, ay, aw, ah, b = a[1], a[2], a[3], a[4], a[5]
+    local bx, by = math.min(b, math.floor(w / 2)), math.min(b, math.floor(h / 2))
+    local mw, mh = aw - 2 * b, ah - 2 * b
+    love.graphics.setColor(1, 1, 1, 1)
+    piece(img, ax, ay, b, b, x, y, bx, by)
+    piece(img, ax + aw - b, ay, b, b, x + w - bx, y, bx, by)
+    piece(img, ax, ay + ah - b, b, b, x, y + h - by, bx, by)
+    piece(img, ax + aw - b, ay + ah - b, b, b, x + w - bx, y + h - by, bx, by)
+    piece(img, ax + b, ay, mw, b, x + bx, y, w - 2 * bx, by)
+    piece(img, ax + b, ay + ah - b, mw, b, x + bx, y + h - by, w - 2 * bx, by)
+    piece(img, ax, ay + b, b, mh, x, y + by, bx, h - 2 * by)
+    piece(img, ax + aw - b, ay + b, b, mh, x + w - bx, y + by, bx, h - 2 * by)
+    if not hollow then piece(img, ax + b, ay + b, mw, mh, x + bx, y + by, w - 2 * bx, h - 2 * by) end
+  end
+
+  -- the pattern, repeated rather than stretched
+  local function tiled(x, y, w, h)
+    local img = skinImage()
+    if not img then return end
+    local _, e = skinAt()
+    local ay, aw, ah = e.tile[1], e.tile[2], e.tile[3]
+    love.graphics.setColor(1, 1, 1, 1)
+    for ty = y, y + h - 1, ah do
+      for tx = x, x + w - 1, aw do
+        local cw, ch = math.min(aw, x + w - tx), math.min(ah, y + h - ty)
+        piece(img, 0, ay, cw, ch, tx, ty, cw, ch)
+      end
+    end
+  end
 
   local function fill(x, y, w, h, c, a)
     love.graphics.setColor(c[1], c[2], c[3], a or 1)
@@ -304,7 +400,8 @@ local function gen3(mod)
   end
 
   local function layoutFor(frame, want)
-    local head = frame.full and G3_HEAD_FS or G3_HEAD
+    local skin = skinOn(frame)
+    local head = skin and 36 or (frame.full and G3_HEAD_FS or G3_HEAD)
     local foot = frame.full and G3_FOOT_FS or G3_FOOT
     -- the card takes a band (upright) or a column (wide), FULL SCREEN only:
     -- the cart's 240x160 has no room to spare for it
@@ -319,6 +416,8 @@ local function gen3(mod)
     local gx = (card and card.h ~= G3_CARD_H) and card.w or 0
     local gy = (card and card.h == G3_CARD_H) and head + card.h or head
     local gw, gh = frame.W - gx, frame.H - gy - foot
+    local panel = { x = gx, y = gy, w = gw, h = gh }
+    if skin then gx, gy, gw, gh = gx + 5, gy + 5, gw - 10, gh - 10 end
     -- the biggest step up to the one asked for that still fits one cell
     local cell = G3_ZOOM[1]
     for _, c in ipairs(G3_ZOOM) do
@@ -328,7 +427,7 @@ local function gen3(mod)
     local rows = math.max(1, math.floor(gh / cell))
     local L = {
       cell = cell, cols = cols, rows = rows, per = cols * rows,
-      head = head, foot = foot, card = card,
+      head = head, foot = foot, card = card, panel = panel, skin = skin,
       x = gx + math.floor((gw - cols * cell) / 2),
       y = gy + math.floor((gh - rows * cell) / 2),
     }
@@ -356,7 +455,7 @@ local function gen3(mod)
   -- time the grid opens after an update or an install, and again on purpose
   -- with START. Its own version and its own "seen" key, so the generations
   -- never mark each other read. Bump NEWS3_VERSION when a page changes.
-  local NEWS3_VERSION = "0.22.0"
+  local NEWS3_VERSION = "0.23.0"
   local NEWS3 = {
     { title = "THE DEX GRID", lines = {
       "POKeDEX on the START menu",
@@ -364,6 +463,12 @@ local function gen3(mod)
       "grid. A opens the game's",
       "own POKeDEX on it.",
       "SELECT filters, L/R pages." } },
+    { title = "SKINS", lines = {
+      "START, or a tap on the",
+      "header: pick a SKIN. It",
+      "changes as you step through.",
+      "TEAL, CRIMSON, POCKET, NEON,",
+      "SAKURA, DEX or PLAIN." } },
     { title = "FULL SCREEN", lines = {
       "The grid fills the whole",
       "window, a phone held",
@@ -374,17 +479,19 @@ local function gen3(mod)
       "Close in, the cells show",
       "the POKeDEX's own pictures.",
       "Tap to point, tap again to",
-      "open; drag up/down: page." } },
+      "open. Drag to scroll, here",
+      "and in the POKeDEX too." } },
     { title = "THEY MOVE", lines = {
       "Caught POKeMON move like",
       "in the party, and the card",
       "plays the one you are on.",
       "ANIMATE: ALL, ONE, OFF." } },
     { title = "OPTIONS", lines = {
+      "START here, or a tap on the",
+      "header: the SKIN, and this.",
       "START > MODS > Gen 3 Dex >",
-      "OPTIONS turns any of this",
-      "off: FULL SCREEN, TOUCH,",
-      "ANIMATE, DATA CARD..." } },
+      "OPTIONS turns the rest off:",
+      "FULL SCREEN, TOUCH, ANIMATE." } },
   }
 
   local function newsSeen()
@@ -501,8 +608,44 @@ local function gen3(mod)
     end
   end
 
+  -- The first entry on screen. It moves by whole rows: the keys drag it along
+  -- only when the cursor walks off the edge, a finger moves it directly.
+  function Grid:maxFirst(L)
+    local last = math.floor(math.max(#(self.entries or {}) - 1, 0) / L.cols) * L.cols
+    return math.max(0, last - (L.rows - 1) * L.cols)
+  end
+
+  function Grid:first(L)
+    local top = self.top or 0
+    if self.index < top then
+      top = math.floor(self.index / L.cols) * L.cols
+    elseif self.index >= top + L.per then
+      top = (math.floor(self.index / L.cols) - (L.rows - 1)) * L.cols
+    end
+    top = math.floor(top / L.cols) * L.cols
+    self.top = math.max(0, math.min(top, self:maxFirst(L)))
+    return self.top
+  end
+
   function Grid:page(dir)
-    self:move(dir * self:layout().per)
+    local L = self:layout()
+    self.top = self:first(L) + dir * L.per
+    self:move(dir * L.per)
+  end
+
+  -- A finger: whole rows, the cursor carried along in its own column, and no
+  -- cry per row -- a drag across the dex is not fifty Pokemon being chosen.
+  function Grid:scroll(rows)
+    local L = self:layout()
+    local n = #(self.entries or {})
+    if n == 0 then return end
+    local top = self:first(L) + rows * L.cols
+    top = math.max(0, math.min(top, self:maxFirst(L)))
+    local i = self.index
+    while i < top do i = i + L.cols end
+    while i >= top + L.per do i = i - L.cols end
+    self.index = math.max(0, math.min(i, n - 1))
+    self.top = top
   end
 
   -- Pinch and wheel drive GRID, the setting, so the change sticks.
@@ -560,6 +703,39 @@ local function gen3(mod)
     pcall(function() self.game.stack:pop() end)
   end
 
+  -- ------- START: the screen's own small menu
+  --
+  -- Gen 1/2 have a VIEW panel on SELECT; here SELECT is the filter, so this is
+  -- on START, or a finger on the header. SKIN changes on the spot, so what you
+  -- see is the choice, and only with FULL SCREEN, the one place it shows.
+  function Grid:menuRows()
+    local rows = {}
+    if fullOn() then rows[#rows + 1] = "skin" end
+    rows[#rows + 1] = "news"
+    return rows
+  end
+
+  function Grid:menuAct(dir)
+    local row = self:menuRows()[self.menu.row]
+    if row == "skin" then
+      stepSkin(dir or 1)
+    elseif not dir then
+      self.menu = nil
+      self.news = 1
+    end
+  end
+
+  function Grid:menuMove(d)
+    local n = #self:menuRows()
+    self.menu.row = (self.menu.row - 1 + d) % n + 1
+  end
+
+  function Grid:menuRect(frame)
+    local n = #self:menuRows()
+    local w, h = math.min(frame.W - 16, 150), 26 + n * 18
+    return math.floor((frame.W - w) / 2), math.floor((frame.H - h) / 2), w, h
+  end
+
   function Grid:closeNews()
     self.news = nil
     pcall(function() mod.save:set("newsSeen3", NEWS3_VERSION) end)
@@ -610,8 +786,17 @@ local function gen3(mod)
       if input:wasPressed("left") and self.news > 1 then self.news = self.news - 1 end
       return
     end
+    if self.menu then
+      if input:wasPressed("b") or input:wasPressed("start") then self.menu = nil; return end
+      if input:wasPressed("up") then return self:menuMove(-1) end
+      if input:wasPressed("down") then return self:menuMove(1) end
+      if input:wasPressed("left") then return self:menuAct(-1) end
+      if input:wasPressed("right") then return self:menuAct(1) end
+      if input:wasPressed("a") then return self:menuAct() end
+      return
+    end
     if input:wasPressed("b") then return self:close() end
-    if input:wasPressed("start") then self.news = 1; return end
+    if input:wasPressed("start") then self.menu = { row = 1 }; return end
     if input:wasPressed("select") then return self:cycleFilter() end
     if input:wasPressed("a") then return self:openEntry() end
     local cols = self:layout().cols
@@ -751,14 +936,27 @@ local function gen3(mod)
   end
 
   function Grid:drawCard(card)
-    fill(card.x, card.y, card.w, card.h, G3_HEAD_C, 0.55)
-    local e = self:current()
-    if not e then return end
+    local skin = self.lastLayout and self.lastLayout.skin
     local wide = card.h ~= G3_CARD_H
     -- the picture: 64 pixels, centred in its own square
     local px, py = card.x + 4, card.y + 4
     if wide then px = card.x + math.floor((card.w - 64) / 2) end
-    fill(px, py, 64, 64, G3_BG)
+    local tx = px + 72
+    if skin then
+      nine("panel", card.x, card.y, card.w, card.h)
+      if not wide then
+        px = card.x + 7
+        tx = px + 75
+        nine("plate", px + 69, card.y + 5, card.w - px - 69 - 5, card.h - 10)
+      end
+      nine("window", px - 2, py - 2, 68, 68)
+      fill(px, py, 64, 64, G3_BG)
+    else
+      fill(card.x, card.y, card.w, card.h, G3_HEAD_C, 0.55)
+      fill(px, py, 64, 64, G3_BG)
+    end
+    local e = self:current()
+    if not e then return end
     local front = e.state ~= "unknown" and self:front(e.species) or nil
     if front then
       local ok, drawn = pcall(self.animFront, self, e, front, px + 32, py + 32, 1)
@@ -770,14 +968,41 @@ local function gen3(mod)
     local name = e.state == "unknown" and "-----" or nameOf(e.species)
     local state = ({ owned = "OWNED", seen = "SEEN" })[e.state] or "NOT MET"
     if wide then
-      label(no, card.x + 4, py + 70, G3_DIM)
-      label(name, card.x + 4, py + 84, G3_TEXT)
-      label(state, card.x + 4, py + 98, G3_DIM)
+      local lx = card.x + (skin and 9 or 4)
+      local dim = skin and G3_DIM_SKIN or G3_DIM
+      label(no, lx, py + 70, dim)
+      label(name, lx, py + 84, G3_TEXT)
+      label(state, lx, py + 98, dim)
     else
-      label(no, px + 72, py + 6, G3_DIM)
-      label(name, px + 72, py + 22, G3_TEXT, false)
-      label(state, px + 72, py + 44, G3_DIM)
+      local dim = skin and G3_DIM_SKIN or G3_DIM
+      label(no, tx, py + 6, dim)
+      label(name, tx, py + 22, G3_TEXT, false)
+      label(state, tx, py + 44, dim)
     end
+  end
+
+  function Grid:drawMenu(frame)
+    local x, y, w, h = self:menuRect(frame)
+    fill(0, 0, frame.W, frame.H, G3_BG, 0.55)
+    if self.lastLayout and self.lastLayout.skin then
+      nine("panel", x, y, w, h)
+    else
+      fill(x, y, w, h, G3_HEAD_C)
+      fill(x, y, w, 1, G3_LINE); fill(x, y + h - 1, w, 1, G3_LINE)
+      fill(x, y, 1, h, G3_LINE); fill(x + w - 1, y, 1, h, G3_LINE)
+    end
+    local _, skin = skinAt()
+    for i, row in ipairs(self:menuRows()) do
+      local ry = y + 6 + (i - 1) * 18
+      if i == self.menu.row then label(">", x + 8, ry, G3_TEXT) end
+      if row == "skin" then
+        label("SKIN", x + 18, ry, G3_TEXT)
+        label(skin.label, x + w - measure(skin.label) - 10, ry, G3_DIM)
+      else
+        label("WHAT'S NEW", x + 18, ry, G3_TEXT)
+      end
+    end
+    label("A: CHANGE   B: CLOSE", x + 10, y + h - 18, G3_DIM)
   end
 
   function Grid:drawNews(frame)
@@ -786,9 +1011,13 @@ local function gen3(mod)
     local h = 112
     local x, y = math.floor((frame.W - w) / 2), math.floor((frame.H - h) / 2)
     fill(0, 0, frame.W, frame.H, G3_BG, 0.75)
-    fill(x, y, w, h, G3_HEAD_C)
-    fill(x, y, w, 1, G3_LINE); fill(x, y + h - 1, w, 1, G3_LINE)
-    fill(x, y, 1, h, G3_LINE); fill(x + w - 1, y, 1, h, G3_LINE)
+    if self.lastLayout and self.lastLayout.skin then
+      nine("panel", x, y, w, h)
+    else
+      fill(x, y, w, h, G3_HEAD_C)
+      fill(x, y, w, 1, G3_LINE); fill(x, y + h - 1, w, 1, G3_LINE)
+      fill(x, y, 1, h, G3_LINE); fill(x + w - 1, y, 1, h, G3_LINE)
+    end
     label(string.format("WHAT'S NEW %s  %d/%d", NEWS3_VERSION, self.news, #NEWS3), x + 8, y + 4, G3_DIM)
     label(page.title, x + 8, y + 18, G3_TEXT)
     for i, line in ipairs(page.lines) do
@@ -803,18 +1032,26 @@ local function gen3(mod)
     self.lastLayout, self.lastFrame = L, frame
     local W, H = frame.W, frame.H
     fill(0, 0, W, H, G3_BG)
-    fill(0, 0, W, L.head, G3_HEAD_C)
-    fill(0, L.head - 1, W, 1, G3_LINE)
-    fill(0, H - L.foot, W, L.foot, G3_FOOT_C)
+    if L.skin then
+      local P = L.panel
+      tiled(P.x + 3, P.y + 3, P.w - 6, P.h - 6)
+      nine("panel", P.x, P.y, P.w, P.h, true)
+      nine("header", 0, 0, W, L.head)
+    else
+      fill(0, 0, W, L.head, G3_HEAD_C)
+      fill(0, L.head - 1, W, 1, G3_LINE)
+      fill(0, H - L.foot, W, L.foot, G3_FOOT_C)
+    end
 
     local total = #(self.entries or {})
-    local pageStart = math.floor(self.index / L.per) * L.per
+    local pageStart = self:first(L)
     for slot = 0, L.per - 1 do
       local e = self.entries and self.entries[pageStart + slot + 1]
       if not e then break end
       local x = L.x + (slot % L.cols) * L.cell
       local y = L.y + math.floor(slot / L.cols) * L.cell
       local under = pageStart + slot == self.index
+      if L.skin then nine("cell", x, y, L.cell, L.cell) end
       if under then fill(x + 1, y + 1, L.cell - 2, L.cell - 2, G3_PICK) end
       self:drawCell(e, x, y, L.cell, under)
     end
@@ -829,19 +1066,24 @@ local function gen3(mod)
     love.graphics.rectangle("line", cx + 0.5, cy + 0.5, L.cell - 1, L.cell - 1)
 
     local e = self:current()
-    local name = (e and string.format("%03d", e.num) or "---") .. " " .. (e and nameOf(e.species) or "-----")
+    -- a species never met keeps its name to itself, as the cart does
+    local name = (e and string.format("%03d", e.num) or "---") .. " "
+      .. ((e and e.state ~= "unknown") and nameOf(e.species) or "-----")
     local counts = string.format("SEEN %03d  OWNED %03d", self.seenCount or 0, self.ownCount or 0)
     local filter = (FILTERS[self.filter] or FILTERS[1]).label
     local pages = math.max(1, math.ceil(total / L.per))
-    local where = string.format("%d/%d", math.floor(self.index / L.per) + 1, pages)
+    local where = string.format("%d/%d", math.min(pages, math.ceil(pageStart / L.per) + 1), pages)
 
     if frame.full then
-      label("DEX", 4, 2, G3_TEXT)
-      label(counts, W - measure(counts) - 4, 2, G3_DIM)
-      label(name, 4, 15, G3_TEXT)
-      label(where, W - measure(where) - 4, 15, G3_DIM)
+      local tx, y1, y2 = 4, 2, 15
+      if L.skin then tx, y1, y2 = 13, 5, 18 end
+      local dim = L.skin and G3_DIM_SKIN or G3_DIM
+      label("DEX", tx, y1, G3_TEXT)
+      label(counts, W - measure(counts) - tx, y1, dim)
+      label(name, tx, y2, G3_TEXT)
+      label(where, W - measure(where) - tx, y2, dim)
       for _, b in ipairs(L.buttons) do
-        fill(b.x, b.y, b.w, b.h, G3_BTN)
+        if L.skin then nine("button", b.x, b.y, b.w, b.h) else fill(b.x, b.y, b.w, b.h, G3_BTN) end
         local text = b.text or filter
         label(text, b.x + math.floor((b.w - measure(text)) / 2), b.y + math.floor(b.h / 2) - 7, G3_TEXT)
       end
@@ -853,6 +1095,7 @@ local function gen3(mod)
       label(right, W - measure(right) - 4, H - L.foot, G3_DIM)
     end
 
+    if self.menu then self:drawMenu(frame) end
     if self.news then self:drawNews(frame) end
     love.graphics.setColor(1, 1, 1, 1)
   end
@@ -940,13 +1183,7 @@ local function gen3(mod)
   -- arrive in window units (src/core/Game3.lua:1139-1143): under FULL SCREEN
   -- the frame is the window divided by k, otherwise Display.fit is how the
   -- cart's 240x160 sits in it.
-  local function toFrame(grid, ev)
-    if fullOn() then
-      local f = frameFor(true, grid.ww, grid.wh)
-      local x, y = (ev.gameX - f.ox) / f.k, (ev.gameY - f.oy) / f.k
-      if x < 0 or y < 0 or x >= f.W or y >= f.H then return nil end
-      return x, y
-    end
+  local function cartFrame(ev)
     local okD, Display = pcall(require, "src.core.game3.display")
     local okV, Viewport = pcall(require, "src.render.GameViewport")
     if not (okD and okV) then return nil end
@@ -958,9 +1195,31 @@ local function gen3(mod)
     return x, y
   end
 
+  local function toFrame(grid, ev)
+    if fullOn() then
+      local f = frameFor(true, grid.ww, grid.wh)
+      local x, y = (ev.gameX - f.ox) / f.k, (ev.gameY - f.oy) / f.k
+      if x < 0 or y < 0 or x >= f.W or y >= f.H then return nil end
+      return x, y
+    end
+    return cartFrame(ev)
+  end
+
   function Grid:tap(x, y)
     if self.news then return self:nextNews() end
-    local L = layoutFor(frameFor(fullOn(), self.ww, self.wh), cellChoice())
+    local frame = frameFor(fullOn(), self.ww, self.wh)
+    if self.menu then
+      local mx, my, mw, mh = self:menuRect(frame)
+      if x < mx or y < my or x >= mx + mw or y >= my + mh then self.menu = nil; return true end
+      local i = math.floor((y - my - 3) / 18) + 1
+      if i >= 1 and i <= #self:menuRows() then
+        self.menu.row = i
+        self:menuAct()
+      end
+      return true
+    end
+    local L = layoutFor(frame, cellChoice())
+    if y < L.head then self.menu = { row = 1 }; return true end
     for _, b in ipairs(L.buttons or {}) do
       if x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h then
         if b.id == "prev" then self:page(-1)
@@ -978,7 +1237,7 @@ local function gen3(mod)
     local col = math.floor((x - L.x) / L.cell)
     local row = math.floor((y - L.y) / L.cell)
     if col < 0 or col >= L.cols or row < 0 or row >= L.rows then return false end
-    local at = math.floor(self.index / L.per) * L.per + row * L.cols + col
+    local at = self:first(L) + row * L.cols + col
     if not (self.entries and self.entries[at + 1]) then return false end
     -- one finger picks, a second on the same cell opens it -- the pattern the
     -- Gen 1 grid already uses on a phone
@@ -999,7 +1258,8 @@ local function gen3(mod)
       return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)
     end
     if ev.phase == "pressed" then
-      fingers[id] = { x = ev.gameX, y = ev.gameY, x0 = ev.gameX, y0 = ev.gameY }
+      local fx, fy = toFrame(self, ev)
+      fingers[id] = { x = ev.gameX, y = ev.gameY, x0 = ev.gameX, y0 = ev.gameY, ax = fx, ay = fy }
       if count() == 2 then pinch = { d = spread() } end
       return true
     elseif ev.phase == "moved" then
@@ -1013,6 +1273,39 @@ local function gen3(mod)
           if d / pinch.d > 1.3 then self:zoom(1); pinch.d = d
           elseif d / pinch.d < 0.77 then self:zoom(-1); pinch.d = d end
         end
+      elseif f.moved and not pinch and count() == 1 then
+        local fx, fy = toFrame(self, ev)
+        if fx and f.ax then
+          if self.menu then
+            local dx, dy = fx - f.ax, fy - f.ay
+            local across = math.abs(dx) > math.abs(dy)
+            local travel = across and dx or dy
+            if math.abs(travel) >= 24 then
+              f.ax, f.ay = fx, fy
+              if across then self:menuAct(travel < 0 and 1 or -1)
+              else self:menuMove(travel < 0 and 1 or -1) end
+            end
+          elseif self.news then
+            -- a swipe turns WHAT'S NEW's page, on either axis
+            local dx, dy = fx - f.ax, fy - f.ay
+            local travel = math.abs(dy) > math.abs(dx) and dy or dx
+            if math.abs(travel) >= 32 then
+              f.ax, f.ay = fx, fy
+              if travel < 0 then self:nextNews()
+              elseif self.news > 1 then self.news = self.news - 1 end
+            end
+          else
+            -- the grid follows the finger, row by row; the biggest pictures
+            -- do not ask for a whole 128 pixels of thumb per row
+            local rowH = math.min(self:layout().cell, 48)
+            local dy = fy - f.ay
+            local rows = math.floor(math.abs(dy) / rowH)
+            if rows > 0 then
+              f.ay = f.ay + (dy > 0 and rows or -rows) * rowH
+              self:scroll(dy > 0 and -rows or rows)
+            end
+          end
+        end
       end
       return true
     elseif ev.phase == "released" or ev.phase == "cancelled" then
@@ -1024,12 +1317,8 @@ local function gen3(mod)
       -- a finger with no press seen (a mouse click delivered as one event)
       -- is a tap where it was let go
       f = f or { x0 = ev.gameX, y0 = ev.gameY, x = ev.gameX, y = ev.gameY }
-      if f.moved then
-        -- a drag pages: up is the next page, down the one before
-        local dy = (ev.gameY or f.y) - f.y0
-        if math.abs(dy) > SLOP then self:page(dy < 0 and 1 or -1) end
-        return true
-      end
+      -- a finger that scrolled has done its work: letting go is not a tap
+      if f.moved then return true end
       local x, y = toFrame(self, ev)
       if not x then return false end
       return self:tap(x, y)
@@ -1037,7 +1326,80 @@ local function gen3(mod)
     return false
   end
 
+  -- The cart's own Pokedex has no touch of its own, on the list or on an
+  -- entry. A finger dragged on it is the d-pad, through the official
+  -- mod.input: content up is DOWN. A press HELD for a few frames per row, not
+  -- a tap: Ruby, Sapphire and Emerald scroll that list on the held key, as
+  -- the GBA does, and a press and release in one frame moves nothing. A tap
+  -- on the screen is left alone.
+  local CART_DEX = { pokedex = true, rse_pokedex = true }
+  local CART_ROW, CART_SLOP = 16, 6
+  local CART_HOLD = 8
+  local cartFinger
+  local held -- { btn, token, frames }: the d-pad press a drag is holding
+
+  local function letGo()
+    if held then pcall(function() mod.input:release(held.token) end) end
+    held = nil
+  end
+
+  local function holdPad(game, btn)
+    if held and held.btn == btn then held.frames = CART_HOLD; return end
+    letGo()
+    local ok, token = pcall(function() return mod.input:press(game, btn) end)
+    if ok and token then held = { btn = btn, token = token, frames = CART_HOLD } end
+  end
+
+  -- render.hud runs once a frame, whatever is on top
+  mod.hooks:wrap("render.hud", function(next, game, vp)
+    if held then
+      held.frames = held.frames - 1
+      if held.frames <= 0 then letGo() end
+    end
+    return next(game, vp)
+  end)
+
+  local function cartDexOnTop()
+    local okS, Stack3 = pcall(require, "src.ui.game3.stack")
+    if not okS then return false end
+    local ok, top = pcall(Stack3.top)
+    return ok and type(top) == "table" and CART_DEX[top.id] == true
+  end
+
+  local function cartDrag(game, ev)
+    if ev.phase == "pressed" then
+      local x, y = cartFrame(ev)
+      cartFinger = x and { id = ev.id, x0 = x, y0 = y, ax = x, ay = y } or nil
+      return false
+    end
+    local f = cartFinger
+    if not (f and f.id == ev.id) then return false end
+    if ev.phase ~= "moved" then
+      cartFinger = nil
+      return f.moved == true
+    end
+    local x, y = cartFrame(ev)
+    if not x then return true end
+    if math.abs(x - f.x0) > CART_SLOP or math.abs(y - f.y0) > CART_SLOP then f.moved = true end
+    local dx, dy = x - f.ax, y - f.ay
+    local vertical = math.abs(dy) > math.abs(dx)
+    local travel = vertical and dy or dx
+    if f.moved and math.abs(travel) >= CART_ROW then
+      f.ax, f.ay = x, y
+      local btn
+      if vertical then btn = travel < 0 and "down" or "up"
+      else btn = travel < 0 and "right" or "left" end
+      holdPad(game, btn)
+    end
+    return true
+  end
+
   mod.hooks:wrap("input.pointer", function(next, game, ev)
+    if ev and touchOn() and cartDexOnTop() then
+      local ok, used = pcall(cartDrag, game, ev)
+      if ok and used then return true end
+      return next(game, ev)
+    end
     if not (ev and touchOn() and showing()) then return next(game, ev) end
     -- under FULL SCREEN the grid covers the window and takes every finger;
     -- on the small frame, only the ones that land on it
@@ -1656,6 +2018,15 @@ return function(mod)
     -- Both answer true when they did something, so the hook knows whether
     -- to consume the event or hand it on.
     self.pageBy = function(dir)
+      -- a popup owns the finger as it owns the keys: the grid must not page
+      -- behind a list somebody is reading
+      if self.news or self.pick or self.view then
+        local btn
+        if self.news then btn = dir > 0 and "right" or "left"
+        else btn = dir > 0 and "down" or "up" end
+        pcall(function() mod.input:tap(game, btn) end)
+        return true
+      end
       local per = perPage()
       local n = #self.entries
       if per <= 0 or n <= per then return false end
@@ -1668,6 +2039,7 @@ return function(mod)
     end
 
     self.touchTap = function(slot)
+      if self.news or self.pick or self.view then return false end
       local idx = pageStart() + slot
       if idx < 0 or idx >= #self.entries then return false end
       -- the first tap only moves the cursor; the second, on the cell it is

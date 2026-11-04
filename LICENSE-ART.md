@@ -37,3 +37,7 @@ travel with it wherever it goes.
 Nothing here restricts play. Install it, stream it, record it, take
 screenshots, write about it. This asks one thing: do not sell somebody else's
 Pokémon nostalgia back to them.
+
+## AI-generated art
+
+The Gen 3 skins in `assets/gen3/` (TEAL, CRIMSON, POCKET, NEON, SAKURA, DEX) were generated with ChatGPT and cut to size by hand: a screen layout drawn for this mod went in, and no game art. They carry the same licence as the rest of the art here, as far as generated images can carry one.

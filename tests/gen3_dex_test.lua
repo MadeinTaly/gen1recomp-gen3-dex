@@ -1780,6 +1780,32 @@ do
       "con una pagina sola non c'e' niente da paginare")
   end
 
+  -- un popup aperto si tiene il dito come si tiene i tasti: la griglia dietro
+  -- non si muove, e il trascinamento arriva al popup come un tasto vero
+  do
+    local g3 = fakeGame(3, 0)
+    local tapped = {}
+    g3.input = g3.input or {}
+    g3.input.sourcePress = function(_, btn) tapped[#tapped + 1] = btn end
+    g3.input.sourceRelease = function() end
+    local s3 = factory.new(g3)
+    s3.index = 0
+    s3.pick = { scenes = { "A", "B" }, at = 1, hand = 1 }
+    T.check(s3.pageBy(1) == true, "col chooser aperto il trascinamento e' suo")
+    T.eq(s3.index, 0, "e la griglia dietro non si muove")
+    T.eq(tapped[1], "down", "arriva come DOWN")
+    T.check(s3.touchTap(1) == false, "e un tocco non sposta il cursore dietro")
+    s3.pick = nil
+    s3.view = { row = 1 }
+    T.check(s3.pageBy(-1) == true, "lo stesso col pannello VIEW")
+    T.eq(tapped[2], "up", "dove indietro e' UP")
+    s3.view = nil
+    s3.news = { page = 1 }
+    s3.pageBy(1)
+    T.eq(tapped[3], "right", "e su WHAT'S NEW si gira pagina")
+    s3.news = nil
+  end
+
   -- ------- IL PINCH CAMBIA DAVVERO LA GRIGLIA
   --
   -- `mod.options` e' di sola LETTURA: ha `define` e `get` e nient'altro

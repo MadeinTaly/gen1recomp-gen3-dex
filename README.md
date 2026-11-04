@@ -24,8 +24,12 @@ apply there.
 
 ## On Ruby, Sapphire, Emerald, FireRed and LeafGreen
 
-Checked in the suite and driven on Emerald in the real game; Ruby, Sapphire,
-FireRed and LeafGreen untested. The Gen 3 half of the mod is a screen of its own, on Gen 3's stack,
+![The six drawn skins: TEAL, CRIMSON, POCKET, NEON, SAKURA and DEX](docs/gen3-skins.png)
+
+*The skins only, on an empty grid: this picture is all the mod's own art, with none of the game's in it. In your game the cells hold the Pokemon from your own ROM.*
+
+Checked in the suite and driven in the real game on Emerald and LeafGreen; Ruby,
+Sapphire and FireRed untested. The Gen 3 half of the mod is a screen of its own, on Gen 3's stack,
 beside the cart's Pokedex -- so a Gen 3 boot is never left without a Pokedex
 if this build does something wrong.
 
@@ -38,8 +42,8 @@ if this build does something wrong.
 | **SELECT** | step the filter: `ALL`, `OWNED`, `MISSING`, `SEEN ONLY` |
 | **L / R** | a page |
 | **B** | out |
-| **START** | WHAT'S NEW again (it opens by itself once per version) |
-| a finger | pick a cell; a second tap on the same cell opens it; drag up/down to page |
+| **START**, or a finger on the header | a small menu: `SKIN` (TEAL, CRIMSON, POCKET, NEON, SAKURA, DEX, PLAIN; with `FULL SCREEN`) and WHAT'S NEW, which also opens by itself once per version |
+| a finger | pick a cell; a second tap on the same cell opens it; a drag scrolls row by row, and scrolls the cart's own Pokedex too |
 | pinch / wheel | zoom: 24 and 32 are party icons, 64 and 128 the cart's own Pokedex pictures at scale 1 and 2; it sticks |
 
 With `FULL SCREEN` (on by default) the grid fills the whole window -- a phone

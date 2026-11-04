@@ -1,10 +1,32 @@
 # Changelog
 
+## 0.23.0 -- skins for the Gen 3 grid, and scrolling with a finger
+
+**Seven skins on Gen 3, chosen on the screen.** With FULL SCREEN on, the grid can
+wear TEAL, CRIMSON, POCKET, NEON, SAKURA, DEX or PLAIN (the flat dark screen): header,
+data card, cells and buttons. START, or a finger on the header, opens a small menu
+with SKIN and WHAT'S NEW; the skin changes as you step through it and is kept in
+the save. It is not an option row: the screen is where you can see what you are
+choosing. The art is AI-generated (LICENSE-ART.md).
+
+Everything the keys or the wheel scroll, a finger scrolls too.
+
+The header no longer names a species you have never met.
+
+- On Gen 3 the grid follows the finger row by row while it is down, instead of
+  turning one page when it lets go, and the cursor is carried along silently.
+- The cart's own Pokedex scrolls with a drag, on any Gen 3 cart. It has no touch
+  of its own, so the drag holds the d-pad for a few frames per row: Ruby,
+  Sapphire and Emerald scroll that list on the held key.
+- A swipe turns the page of WHAT'S NEW.
+- On Red, Blue, Yellow and Gold a drag on an open popup (the THEME chooser, the
+  VIEW panel, WHAT'S NEW) goes to the popup. It used to page the grid behind.
+
 ## 0.22.0 -- the Gen 3 grid
 
 The first release that loads on Gen 3. Checked in the suite and driven on
 Emerald in the real game (0.3.97, desktop and a 540x960 upright window);
-Ruby, Sapphire, FireRed and LeafGreen are untested.
+Ruby, Sapphire, FireRed and LeafGreen were untested then.
 
 **Ruby, Sapphire, Emerald, FireRed and LeafGreen get a grid of their own.**
 Not a port: Gen 3's frame is 240x160, its species art is pre-baked full
