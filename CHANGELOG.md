@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.1 -- no support link
+
+- The support link is gone from the mod's details and from the README.
+  Nothing else changes.
+
 ## 0.23.0 -- skins for the Gen 3 grid, and scrolling with a finger
 
 **Seven skins on Gen 3, chosen on the screen.** With FULL SCREEN on, the grid can
