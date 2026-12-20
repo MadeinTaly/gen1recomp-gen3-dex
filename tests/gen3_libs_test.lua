@@ -116,4 +116,32 @@ for _, case in ipairs({ { 1, "lib/gen12/tiles.lua" }, { 3, "lib/gen3/touch.lua" 
   end
 end
 
+-- ------- the folder a mod sits in is not always its id
+--
+-- The loader goes by the manifest, so a checkout in mods/<anything> runs: the
+-- backdrop pictures have to be asked for where the mod is.
+do
+  local Assets = require("src.render.Assets")
+  local run = load(1, "my-dex-checkout")
+  T.eq(run.mod.state, "loaded", "the mod loads from a folder with another name")
+  run.loader.modOptions.gen3_dex = { fullscreen = false }
+  run.loader.modSave = run.loader.modSave or {}
+  run.loader.modSave.gen3_dex = { newsSeen = "99999.0.0", scene = "BRICKS" }
+  local asked = {}
+  local realImage = Assets.image
+  Assets.image = function(path)
+    asked[#asked + 1] = tostring(path)
+    return realImage(path)
+  end
+  local screen = run.data.screens.Gen3Dex.new({
+    data = run.data, save = { pokedex = { seen = {}, owned = {} } },
+    stack = {}, input = { wasPressed = function() return false end },
+  })
+  screen:draw()
+  Assets.image = realImage
+  T.eq(asked[1], "mods/my-dex-checkout/assets/backdrops/bricks_kenney.png",
+    "and its backdrops are read from that folder")
+  run.release()
+end
+
 T.finish("gen3_libs")
