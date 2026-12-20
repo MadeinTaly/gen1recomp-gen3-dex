@@ -13,7 +13,7 @@ here for art meant for a **list** rather than for a grid of twenty boxes.
 ## Entering
 
 Open a pull request adding your art to `assets/backdrops/` and a row to the
-`BORROWED` table in `main.lua`. Say the only three things that matter:
+`BORROWED` table in `lib/gen12/tiles.lua`. Say the only three things that matter:
 **who made it, under what licence, and where it came from.** Only CC0, CC BY
 and MIT are accepted. Without that line the PR does not merge — not
 pedantry, it is what keeps the mod distributable.

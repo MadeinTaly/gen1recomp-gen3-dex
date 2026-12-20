@@ -1,7 +1,7 @@
 # Third party notices
 
 Most of this mod is Lua. The exception is the backdrops behind the list:
-some are drawn in `main.lua` like everything else, and some are pixel art by
+some are drawn in `lib/gen12/scenes.lua` like everything else, and some are pixel art by
 somebody else, shipped under a licence that allows it. The artist's name is
 not buried in this file — it is the label you scroll through when you press
 SELECT and open THEME.
@@ -42,7 +42,7 @@ work without saying whose it is would be shabby, not because it is required.
 ## Drawn in this repository
 
 `DAWN`, `SEA`, `FOREST`, `NIGHT`, `EMBER` and `PAPER` — the entries labelled
-`GEN3 DEX` — are drawn procedurally in `main.lua`. No files, no imports,
+`GEN3 DEX` — are drawn procedurally in `lib/gen12/scenes.lua`. No files, no imports,
 nobody else's pixels. They can be looked at without a ROM through
 `tools/render_screen.lua`, which draws the whole screen and writes the frames
 out. Its Gen 3 mode (`GEN3=1`) carries a 3x5 pixel font written for that tool,
