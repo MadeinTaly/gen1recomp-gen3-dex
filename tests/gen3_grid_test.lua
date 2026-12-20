@@ -538,6 +538,28 @@ do
   T.eq(tc.enabled, true, "and the pad is back for the cart's screen")
   Stack3.pop("pokedex")
 
+  -- a finger lifted over another screen is gone: left behind, it would make
+  -- every later tap the second finger of a pinch
+  do
+    local function finger(id, phase, fx, fy)
+      local ev = at(fx, fy, phase)
+      ev.id = id
+      return Runtime.call("input.pointer", function() return false end, g, ev)
+    end
+    s.open = true -- CLOSE and FILTER were tapped above
+    s:applyFilter(1)
+    s.index, s.top = 0, 0
+    L = s:layout()
+    local x, y = L.x + L.cell + 4, L.y + 4
+    finger("first", "pressed", x, y)
+    Stack3.push("pokedex", { state = {} })
+    finger("first", "released", x, y)
+    Stack3.pop("pokedex")
+    finger("second", "pressed", x, y)
+    finger("second", "released", x, y)
+    T.eq(s.index, 1, "the next tap is still a tap")
+  end
+
   -- FULL SCREEN off: no window, no hidden pad
   store.fullscreen = false
   hud()

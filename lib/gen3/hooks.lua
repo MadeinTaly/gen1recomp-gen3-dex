@@ -1,6 +1,6 @@
 -- The grid on the cart's stack: registered as a screen, drawn over the window
 -- from render.hud, and handed the fingers and the wheel while it is on top.
-return function(mod, SCREEN, Grid, settings, cartDrag)
+return function(mod, SCREEN, Grid, settings, touch, cartDrag)
   local live = nil
 
   local function warn(what, err)
@@ -58,16 +58,18 @@ return function(mod, SCREEN, Grid, settings, cartDrag)
   end)
 
   mod.hooks:wrap("input.pointer", function(next, game, ev)
-    if not (ev and settings.touchOn()) then return next(game, ev) end
-    if cartDrag.owns(topLayer()) then
+    if not ev then return next(game, ev) end
+    -- under FULL SCREEN the grid covers the window and takes every finger; on
+    -- the small frame, only the ones that land on it
+    local ours = settings.touchOn() and showing()
+      and (settings.fullOn() or ev.insideGame ~= false)
+    if not ours then touch.missed(ev) end
+    if settings.touchOn() and cartDrag.owns(topLayer()) then
       local ok, used = pcall(cartDrag.pointer, game, ev)
       if ok and used then return true end
       return next(game, ev)
     end
-    if not showing() then return next(game, ev) end
-    -- under FULL SCREEN the grid covers the window and takes every finger; on
-    -- the small frame, only the ones that land on it
-    if not settings.fullOn() and ev.insideGame == false then return next(game, ev) end
+    if not ours then return next(game, ev) end
     local ok, used = pcall(live.pointer, live, ev)
     if not ok then warn("dex tap", used) end
     if (ok and used) or settings.fullOn() then return true end

@@ -150,11 +150,15 @@ return function(Grid, settings, layout)
     return true
   end
 
+  local function forget(id)
+    fingers[id] = nil
+    if count() == 0 then pinch = nil end
+  end
+
   function Grid:released(id, ev)
     local f = fingers[id]
-    fingers[id] = nil
     local wasPinch = pinch ~= nil
-    if count() == 0 then pinch = nil end
+    forget(id)
     if ev.phase ~= "released" or wasPinch then return true end
     -- no press seen (a mouse click delivered as one event) is a tap too; a
     -- finger that scrolled is not
@@ -172,5 +176,11 @@ return function(Grid, settings, layout)
     return false
   end
 
-  return { cartFrame = cartFrame }
+  -- For an event the grid is not handed: a finger lifted over another screen,
+  -- left here, would turn every later tap into the second one of a pinch.
+  local function missed(ev)
+    if ev.phase == "released" or ev.phase == "cancelled" then forget(ev.id or "mouse") end
+  end
+
+  return { cartFrame = cartFrame, missed = missed }
 end

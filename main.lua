@@ -41,7 +41,7 @@ local function gen3(mod, lib, common)
   local touch = lib("gen3/touch")(Grid, settings, layout)
 
   local cartDrag = lib("gen3/cart_drag")(mod, touch.cartFrame)
-  lib("gen3/hooks")(mod, SCREEN, Grid, settings, cartDrag)
+  lib("gen3/hooks")(mod, SCREEN, Grid, settings, touch, cartDrag)
   mod.exports.filters = common.filters
   lib("gen3/start_menu")(mod, SCREEN, common)
 end

@@ -1871,4 +1871,32 @@ do
   end
 end
 
+-- ------- a finger lifted while another screen is on top is gone
+--
+-- Its release never reaches the grid. Left in the table it makes every later
+-- tap look like the second finger of a pinch, and taps stop working.
+do
+  local g = fakeGame(3, 0)
+  local s = factory.new(g)
+  local top = s
+  g.stack.top = function() return top end
+  store.touch, store.grid = true, "classic"
+  local function finger(id, phase, slot)
+    local x, y = s.cellRect(slot)
+    -- the loader's own hooks: Runtime let go of them with run.release()
+    return loader.hooks:call("input.pointer", function() return false end, g,
+      { id = id, phase = phase, gameX = x + 4, gameY = y + 4, insideGame = true })
+  end
+  s.toUI = function(x, y) return x, y end
+  s.index = 0
+  finger("first", "pressed", 0)
+  top = {}
+  finger("first", "released", 0)
+  top = s
+  finger("second", "pressed", 1)
+  T.eq(finger("second", "released", 1), true, "the next tap is still a tap")
+  T.eq(s.index, 1, "and points at its cell")
+  store.touch, store.grid = false, "big"
+end
+
 T.finish("gen3_dex")

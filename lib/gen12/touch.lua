@@ -150,12 +150,16 @@ function touch.install(mod, settings, current)
     return updatePinch()
   end
 
+  local function forget(id)
+    fingers[id] = nil
+    if pinch and (id == pinch.a or id == pinch.b) then pinch = nil end
+  end
+
   local function released(live, ev)
     local f = fingers[ev.id]
     if not f then return false end
     local wasPinch = pinch ~= nil
-    fingers[ev.id] = nil
-    if pinch and (ev.id == pinch.a or ev.id == pinch.b) then pinch = nil end
+    forget(ev.id)
     if ev.phase == "cancelled" or f.moved or wasPinch then return false end
     local slot = live.slotAt(f.x, f.y)
     return slot ~= nil and live.touchTap(slot)
@@ -169,6 +173,11 @@ function touch.install(mod, settings, current)
     local live = ev and settings.touchOn() and onTop(game)
     local handle = live and HANDLERS[ev.phase]
     if handle and handle(live, ev) then return true end
+    -- lifted over another screen: left here it would turn every later tap into
+    -- the second finger of a pinch
+    if ev and not live and (ev.phase == "released" or ev.phase == "cancelled") then
+      forget(ev.id)
+    end
     return next(game, ev)
   end)
 end
