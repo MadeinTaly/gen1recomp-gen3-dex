@@ -3,5 +3,6 @@
 # archive (CONTRIBUTING-mods.md "What the PR must contain", 2).
 tests/gen3_dex_test.lua
 tests/gen3_grid_test.lua
+tests/gen3_libs_test.lua
 # README pictures, not part of the mod.
 docs/
