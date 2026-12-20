@@ -148,7 +148,7 @@ function G.newImage(path)
             getWidth = function(self) return self._w end,
             getHeight = function(self) return self._h end }
   else
-    img = setmetatable({},
+    img = setmetatable({ _d = false },
       { __index = function() return function() return 0 end end })
   end
   images[key] = img
@@ -428,16 +428,6 @@ run.loader.modSave = run.loader.modSave or {}
 run.loader.modSave.gen3_dex = run.loader.modSave.gen3_dex or {}
 local dexSave = run.loader.modSave.gen3_dex
 dexSave.hand = tonumber(os.getenv("HAND") or "1")
-
--- le immagini dei fondali passano da Assets.image: nel banco di prova
--- love.graphics.newImage e' uno stub che non legge file, quindi qui si
--- fornisce un caricatore che legge davvero i PNG a 8 bit del pack
-local function readPng(path)
-  local f = io.open(path, "rb")
-  if not f then return nil end
-  f:close()
-  return nil
-end
 
 -- Un dex VUOTO non disegna nessun Pokemon, e i Pokemon sono meta' di quello
 -- che c'e' da guardare: il cartoncino bianco sotto i catturati si vede solo
