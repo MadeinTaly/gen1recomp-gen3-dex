@@ -22,10 +22,11 @@ function touch.attach(mod, self, surface)
     return r * cols + c
   end
 
-  -- A point of the window on this screen's surface. On Gold the screen scales
-  -- itself and recorded how; otherwise the renderer says where it put the UI.
+  -- A point of the window on this screen's surface. While the screen scales
+  -- itself (Gold, BIG or FULL) it recorded how; otherwise the renderer says
+  -- where it put the UI.
   function self.toUI(x, y)
-    local t = self.touchXform
+    local t = self:drawsWidescreen() and self.touchXform
     if t and t.sx > 0 and t.sy > 0 then
       return (x - t.ox) / t.sx, (y - t.oy) / t.sy
     end

@@ -1899,4 +1899,30 @@ do
   store.touch, store.grid = false, "big"
 end
 
+-- ------- on Gold, CLASSIC after BIG is not where BIG was
+--
+-- BIG scales itself and records how; CLASSIC is scaled by the engine, so the
+-- record of a BIG frame must not be used to place a finger on it.
+do
+  local G = love.graphics
+  local realDim = G.getDimensions
+  G.getDimensions = function() return 960, 864 end
+  local function gold()
+    local g = fakeGame(3, 0)
+    g.save.generation = 2
+    return factory.new(g)
+  end
+  store.grid = "classic"
+  local x, y = gold().toUI(300, 500)
+  store.grid = "big"
+  local s = gold()
+  s:drawWidescreen(960, 864)
+  store.grid = "classic"
+  local x2, y2 = s.toUI(300, 500)
+  T.check(x2 == x and y2 == y,
+    ("a finger lands where CLASSIC is drawn (%s,%s, want %s,%s)"):format(x2, y2, x, y))
+  store.grid = "big"
+  G.getDimensions = realDim
+end
+
 T.finish("gen3_dex")
