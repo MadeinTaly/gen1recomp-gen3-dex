@@ -86,7 +86,6 @@ return function(mod, common)
     if not hollow then piece(img, ax + b, ay + b, mw, mh, x + bx, y + by, w - 2 * bx, h - 2 * by) end
   end
 
-  -- the pattern, repeated rather than stretched
   function skin.tiled(x, y, w, h)
     local img = image()
     if not img then return end
