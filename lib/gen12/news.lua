@@ -26,11 +26,11 @@ local PAGES = {
     },
   },
   {
-    title = "TURN IT ON",
+    title = "TURN IT OFF",
     lines = {
-      { "It ships OFF," },
-      { "so nothing" },
-      { "changes yet." },
+      { "It is on from" },
+      { "the start. To" },
+      { "change it:" },
       { "" },
       { "START - MODS -", true },
       { "OPTIONS - TOUCH", true },
@@ -89,14 +89,14 @@ local PAGES = {
       { "device, many more", true },
       { "rows at once.", true },
       { "" },
-      { "It is off until" },
-      { "you turn it on." },
+      { "It is on until" },
+      { "you turn it off." },
       { "" },
       { "Next page: where" },
     },
   },
   {
-    title = "TURN IT ON",
+    title = "CHANGE IT",
     lines = {
       { "OPTIONS, then" },
       { "MODS, then" },

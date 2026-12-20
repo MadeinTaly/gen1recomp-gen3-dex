@@ -145,10 +145,10 @@ simplification.
 The Game Boy could show **four palettes** on a screen. This shows
 twenty-one.
 
-A palette zone binds a palette to a *tile rectangle*, and the engine draws
-each one scissored through the shade-remap shader — so the number of them
-is a loop, not a hardware limit. Each owned species gets a zone carrying
-its own palette, the same table the summary screen and the battle use.
+Each owned species is drawn through the engine's shade-remap shader with its
+own palette, the same table the summary screen and the battle use — so the
+number of them is a loop, not a hardware limit. The colours go to the
+picture and not to a rectangle around it, so a backdrop shows through.
 
 Species you have **seen but not caught** are drawn dimmed, on the base
 palette: one you have met but never owned should not be advertising its
@@ -162,10 +162,8 @@ A Gen 1 battle picture is 56×56, and in `BIG` the cell is 56 — so the
 picture draws at **scale 1**. Not halved, not stretched: every pixel of the
 sprite is one pixel of the canvas.
 
-56 is also **seven tiles exactly**, and that is what makes the colours
-possible: a palette zone is addressed in tiles. `CLASSIC`'s 28-pixel cell
-is three and a half tiles and can carry no zone at all, so `CLASSIC` is
-greyscale by necessity rather than by choice.
+`CLASSIC`'s 28-pixel cell halves the picture to fit more rows, in the same
+colours.
 
 On Red, Blue and Yellow, `BIG` asks the renderer for its surface through the
 engine's own `uiSize()` hook, which `Game:draw` reads from the top state
