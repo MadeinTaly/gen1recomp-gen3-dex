@@ -1,5 +1,7 @@
 # gen1recomp-gen3-dex
 
+![Gen 3 Dex title card: a grid of abstract pixel figures, each in its own colours, some still greyed out](docs/cover.png)
+
 The Pokédex as a **grid of pictures** instead of a list of names, for
 [Gen1Recomp](https://github.com/bryanthaboi/gen1recomp) — and every species
 you own wearing **its own colours**.

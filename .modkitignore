@@ -5,4 +5,5 @@ tests/gen3_dex_test.lua
 tests/gen3_grid_test.lua
 tests/gen3_libs_test.lua
 # README pictures, not part of the mod.
-docs/
+docs/cover.png
+docs/gen3-skins.png
