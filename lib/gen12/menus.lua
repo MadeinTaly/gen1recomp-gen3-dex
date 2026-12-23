@@ -23,7 +23,7 @@ return function(mod, self, common, isGen2, clip)
     -- Gold's entry is part of its whole Pokedex. `newEntry` shows just the two
     -- pages and closes, instead of backing out into Gold's own list. That
     -- screen never pops itself: without onClose it is a soft lock.
-    Screens.push(game, "Gen2PokedexMenu", {
+    return Screens.push(game, "Gen2PokedexMenu", {
       entrySpecies = species,
       newEntry = true,
       onClose = function() game.stack:pop() end,
@@ -37,8 +37,13 @@ return function(mod, self, common, isGen2, clip)
         require("src.core.Sound").playCry(game.data, species)
       end },
     { label = "AREA", act = function(species)
-        -- Gold has no map screen of its own: AREA is a view inside the entry
-        if isGen2(game) then return pushEntry(species) end
+        -- Gold has no map screen of its own: AREA is a view inside the entry,
+        -- and the keys of `newEntry` never lead to it
+        if isGen2(game) then
+          local entry = pushEntry(species)
+          if entry and entry.view == "entry" then entry.view = "area" end
+          return
+        end
         Screens.push(game, "TownMap", { nestSpecies = species })
       end },
   }

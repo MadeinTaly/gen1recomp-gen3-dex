@@ -1995,6 +1995,29 @@ do
   T.eq(canvasAfterError, "engine", "nor another canvas")
 end
 
+-- ------- on Gold, AREA opens the nest map and DATA the entry
+do
+  local Screens = require("src.ui.Screens")
+  local realPush = Screens.push
+  local opened
+  Screens.push = function(_, id, opts)
+    opened = { id = id, opts = opts, view = "entry" }
+    return opened
+  end
+  local g = fakeGame(3, 0)
+  g.save.generation = 2
+  local s = factory.new(g)
+  local act = {}
+  for _, c in ipairs(s.choices) do act[c.label] = c.act end
+  act.AREA(ordered[1])
+  T.eq(opened.id, "Gen2PokedexMenu", "AREA goes through Gold's Pokedex")
+  T.eq(opened.view, "area", "and lands on its map")
+  T.eq(opened.opts.entrySpecies, ordered[1], "for that species")
+  act.DATA(ordered[1])
+  T.eq(opened.view, "entry", "DATA stays on the entry")
+  Screens.push = realPush
+end
+
 -- ------- on Gold, CLASSIC after BIG is not where BIG was
 --
 -- BIG scales itself and records how; CLASSIC is scaled by the engine, so the
