@@ -75,7 +75,7 @@ return function(common, settings, skin, layout, dex, news)
     local id = self:filterId()
     local out = {}
     for _, e in ipairs(self.all or {}) do
-      if common.keeps(id, e.state) then out[#out + 1] = e end
+      if common.keeps(id, e.state) and common.isType(e, self.type, dex.types) then out[#out + 1] = e end
     end
     self.entries = out
     if self.index > #out - 1 then self.index = math.max(0, #out - 1) end
@@ -83,6 +83,18 @@ return function(common, settings, skin, layout, dex, news)
 
   function Grid:cycleFilter()
     self:applyFilter((self.filter % #FILTERS) + 1)
+    self.index = 0
+  end
+
+  -- empty when TYPE FILTER is off, on RSE, or when nothing was met yet
+  function Grid:types()
+    if not settings.typesOn() then return {} end
+    return common.metTypes(self.all or {}, dex.types, dex.typeName)
+  end
+
+  function Grid:setType(id)
+    self.type = id
+    self:applyFilter(self.filter)
     self.index = 0
   end
 
@@ -188,6 +200,7 @@ return function(common, settings, skin, layout, dex, news)
   function Grid:menuRows()
     local rows = {}
     if settings.fullOn() then rows[#rows + 1] = "skin" end
+    if #self:types() > 0 then rows[#rows + 1] = "type" end
     rows[#rows + 1] = "news"
     return rows
   end
@@ -196,6 +209,8 @@ return function(common, settings, skin, layout, dex, news)
     local row = self:menuRows()[self.menu.row]
     if row == "skin" then
       skin.step(dir or 1)
+    elseif row == "type" then
+      self:setType(common.stepType(self:types(), self.type, dir or 1))
     elseif not dir then
       self.menu = nil
       self.news = 1
@@ -241,6 +256,7 @@ return function(common, settings, skin, layout, dex, news)
   end
 
   function Grid:updateMenu(input)
+    self.menu.row = math.min(self.menu.row, #self:menuRows()) -- an option can take a row away
     if input:wasPressed("b") or input:wasPressed("start") then self.menu = nil; return end
     if input:wasPressed("up") then return self:menuMove(-1) end
     if input:wasPressed("down") then return self:menuMove(1) end
@@ -254,6 +270,7 @@ return function(common, settings, skin, layout, dex, news)
     self.clock = self.clock + (dt or 0)
     -- back from the cart's Pokedex: what was caught there shows here
     if self.away then self.away = nil; self:rebuild() end
+    if self.type and not settings.typesOn() then self:setType(nil) end
     local input = self.game.input
     if not input then return end
     if self.news then return self:updateNews(input) end

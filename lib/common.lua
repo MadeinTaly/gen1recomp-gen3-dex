@@ -17,6 +17,37 @@ return function(mod)
     return true
   end
 
+  -- The types the TYPE filter can pick: those of the species already met, so the
+  -- wheel says nothing of the others.
+  function common.metTypes(entries, typesOf, nameOf)
+    local out, listed = {}, {}
+    for _, e in ipairs(entries) do
+      for _, id in ipairs(e.state ~= "unknown" and typesOf(e) or {}) do
+        if not listed[id] then
+          listed[id] = true
+          out[#out + 1] = id
+        end
+      end
+    end
+    table.sort(out, function(a, b) return nameOf(a) < nameOf(b) end)
+    return out
+  end
+
+  -- The type `d` steps from `current` on that wheel, where nil is ANY.
+  function common.stepType(types, current, d)
+    local at = 0
+    for i, id in ipairs(types) do if id == current then at = i end end
+    return types[(at + d) % (#types + 1)]
+  end
+
+  -- A species never met is left out: being listed would tell its type.
+  function common.isType(e, wanted, typesOf)
+    if wanted == nil then return true end
+    if e.state == "unknown" then return false end
+    for _, id in ipairs(typesOf(e)) do if id == wanted then return true end end
+    return false
+  end
+
   function common.option(key, fallback)
     local ok, value = pcall(function() return mod.options:get(key) end)
     if not ok or value == nil then return fallback end

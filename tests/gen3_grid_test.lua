@@ -643,4 +643,90 @@ do
   T.check(ok, "draw runs without cart art (" .. tostring(err) .. ")")
 end
 
+-- ------- TYPE, on FireRed and LeafGreen
+--
+-- 4 and 5 are FIRE (10), 16 NORMAL and FLYING (0, 2), 29 POISON (3).
+local Pokemon3 = require("src.core.game3.pokemon")
+local GameVersion = require("src.core.GameVersion")
+local realTypes = Pokemon3.types
+local TYPES = { [4] = { 10, 10 }, [5] = { 10, 10 }, [16] = { 0, 2 }, [29] = { 3, 3 } }
+Pokemon3.types = function(species) return TYPES[species] or { 11, 11 } end
+
+local function species(s)
+  local out = {}
+  for i, e in ipairs(s.entries) do out[i] = e.species end
+  return table.concat(out, " ")
+end
+local function schemaHas(r, key)
+  for _, row in ipairs(r.loader.optionSchemas.gen3_dex) do
+    if row.key == key then return row end
+  end
+  return nil
+end
+local function hasRow(s, name)
+  for i, row in ipairs(s:menuRows()) do if row == name then return i end end
+  return nil
+end
+
+do
+  store.fullscreen = nil
+  saved.skin3 = "plain" -- the love stub's quads have no setViewport
+  local s = screenWith({ seen = { [4] = true, [5] = true, [16] = true }, caught = { [4] = true } })
+  local wheel = s:types()
+  T.eq(#wheel, 3, "the TYPE wheel has the types met: FIRE, NORMAL, FLYING")
+  T.check(schemaHas(run, "types").default == true, "TYPE FILTER ships on")
+
+  -- through the keys, on the menu
+  s.index = 40
+  press("start"); s:update(0); release()
+  s.menu.row = hasRow(s, "type")
+  for _ = 1, 4 do
+    press("right"); s:update(0); release()
+    if s.type == 10 then break end
+  end
+  T.eq(species(s), "4 5", "FIRE lists the FIRE species met")
+  T.eq(s.index, 0, "from the first cell")
+  press("b"); s:update(0); release()
+  s:cycleFilter()
+  T.eq(species(s), "4", "with OWNED, the caught one")
+  s:cycleFilter()
+  T.eq(species(s), "5", "with MISSING, only the one met")
+  s:setType(11)
+  T.eq(#s.entries, 0, "a type nobody met has is an empty list, not a spoiler")
+  for _, k in ipairs({ "left", "right", "up", "down", "l", "r", "a" }) do
+    press(k); s:update(0); release()
+    T.eq(s.index, 0, k .. " on an empty list moves nothing")
+  end
+  T.eq(s:first(s:layout()), 0, "and the page is the first")
+  s:scroll(3)
+  T.check(not s:tap(s:layout().x + 4, s:layout().y + 4), "a tap finds no cell")
+  local ok, err = pcall(s.drawFrame, s, s:frame())
+  T.check(ok, "and it draws (" .. tostring(err) .. ")")
+
+  store.types = false
+  s:update(0)
+  T.eq(s.type, nil, "TYPE FILTER off drops the type in use")
+  T.eq(hasRow(s, "type"), nil, "and the menu's row")
+  T.eq(#s.entries, #s.all - 1, "MISSING is whole again")
+  store.types = nil
+  T.check(hasRow(s, "type") ~= nil, "by default the row is there")
+end
+
+-- Ruby, Sapphire and Emerald search by type in their own Pokedex
+local rse
+do
+  local before = GameVersion.get()
+  GameVersion.set("emerald")
+  rse = T.sdk.loadMod(DIR, { generation = 3, data = T.sdk.gen3Data() })
+  GameVersion.set(before)
+  T.eq(#rse.errors, 0, "loads on Emerald")
+  T.eq(schemaHas(rse, "types"), nil, "no TYPE FILTER option on Emerald")
+  local s = rse.data.screens.Gen3DexGrid.new(
+    fakeGame({ seen = { [4] = true }, caught = {} }, "emerald"))
+  s:enter()
+  T.eq(hasRow(s, "type"), nil, "nor a row for it")
+end
+
+rse.release()
+Pokemon3.types = realTypes
 T.finish("gen3_grid")

@@ -194,6 +194,10 @@ return function(Grid, common, settings, paint, skin, layout, dex, news)
         local name = skin.label()
         label("SKIN", x + 18, ry, TEXT)
         label(name, x + w - measure(name) - 10, ry, DIM)
+      elseif row == "type" then
+        local name = self.type and dex.typeName(self.type) or "ANY"
+        label("TYPE", x + 18, ry, TEXT)
+        label(name, x + w - measure(name) - 10, ry, DIM)
       else
         label("WHAT'S NEW", x + 18, ry, TEXT)
       end
@@ -245,6 +249,7 @@ return function(Grid, common, settings, paint, skin, layout, dex, news)
     local filter = (FILTERS[self.filter] or FILTERS[1]).label
     local pages = math.max(1, math.ceil(#(self.entries or {}) / L.per))
     local where = string.format("%d/%d", math.min(pages, math.ceil(pageStart / L.per) + 1), pages)
+    if self.type then where = dex.typeName(self.type) .. " " .. where end
 
     if not frame.full then
       label("DEX", 4, 1, TEXT)

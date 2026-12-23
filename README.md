@@ -40,7 +40,7 @@ if this build does something wrong.
 | **SELECT** | step the filter: `ALL`, `OWNED`, `MISSING`, `SEEN ONLY` |
 | **L / R** | a page |
 | **B** | out |
-| **START**, or a finger on the header | a small menu: `SKIN` (TEAL, CRIMSON, POCKET, NEON, SAKURA, DEX, PLAIN; with `FULL SCREEN`) and WHAT'S NEW, which also opens by itself once per version |
+| **START**, or a finger on the header | a small menu: `SKIN` (TEAL, CRIMSON, POCKET, NEON, SAKURA, DEX, PLAIN; with `FULL SCREEN`), `TYPE` on FireRed and LeafGreen (only one type, among the species already met, on top of the filter; Ruby, Sapphire and Emerald have it in their own Pokedex's SEARCH) and WHAT'S NEW, which also opens by itself once per version |
 | a finger | pick a cell; a second tap on the same cell opens it; a drag scrolls row by row, and scrolls the cart's own Pokedex too |
 | pinch / wheel | zoom: 24 and 32 are party icons, 64 and 128 the cart's own Pokedex pictures at scale 1 and 2; it sticks |
 
@@ -66,7 +66,8 @@ half-way.
 
 Options on Gen 3 are the Gen 1/2 ones that mean something there, with the
 same names and defaults -- `GRID`, `FULL SCREEN`, `TOUCH`, `ANIMATE` -- plus
-`FIRST FILTER`, `REPLACE DEX`, `START MENU` and `CRY ON CURSOR`; any of them
+`FIRST FILTER`, `REPLACE DEX`, `START MENU`, `CRY ON CURSOR` and, on FireRed and
+LeafGreen, `TYPE FILTER`; any of them
 turns its feature off. `MENU ICONS`, `A OPENS` and `OW SPRITES` are not
 offered: Gen 3's icons are all per-species, A can only open the cart's own
 Pokedex, and Wilds of Kanto is a Gen 1 mod. Caught Pokemon step their two
@@ -101,6 +102,7 @@ file.
 | **START** | jump a page |
 | **SELECT** | open the `VIEW` panel: the filter, the backdrop chooser and `WHAT'S NEW` |
 | `SHOW` → `HERE` | in that panel, only the species in the grass and water of the map you are on (on Gold, at any hour); one you have never met is an empty cell. Skipped where the map has none to show. Not on Gen 3. `HERE FILTER` off takes it out |
+| `TYPE` | in that panel, only one type, among the species you have already met. It adds to `SHOW`, `HERE` included |
 | **B** | out |
 
 ## WHAT'S NEW
@@ -124,6 +126,7 @@ the next version — `SELECT → WHAT'S NEW` reopens it whenever you like.
 | `A OPENS` | `MENU` / `DATA` | the three-way menu, or straight to the species page |
 | `OW SPRITES` | on / off | draw Wilds of Kanto's overworld sprites in the `CLASSIC` grid (on by default; does nothing without that mod — see below) |
 | `HERE FILTER` | on / off | whether `SHOW` offers `HERE` (on by default; Gen 1 and Gold) |
+| `TYPE FILTER` | on / off | whether the `VIEW` panel has the `TYPE` row (on by default) |
 | `FULL SCREEN` | on / off | takes the shape of the device instead of a Game Boy screen and spends the room on **more rows** — as many as fit at whatever cell `GRID` picked (`CLASSIC` fits about four times as many entries as `BIG`). Works on Gold too |
 | `BACKDROP` | `SCENE` / `SOFT` / `PAPER` / `MINT` / `PEACH` / `WHITE` | what is behind the list. `SCENE` (the default) is one of **fourteen**: six drawn here, and eight CC0 tiles by Kenney, cron, Gabottles, caeles and ZaninDevelopers. Chosen in game with **SELECT → A on THEME**: up and down pick the place, left and right the artist, `A` keeps it. Your own can ship here too — [CONTEST.md](CONTEST.md) says how. With [gen3_box](https://github.com/MadeinTaly/gen1recomp-gen3-boxes) 1.15.0+ installed its wallpapers join the same chooser — 26 places and 103 backdrops between the two |
 

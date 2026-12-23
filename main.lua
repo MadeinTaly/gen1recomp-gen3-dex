@@ -66,6 +66,7 @@ local function gen12(mod, lib, common)
   local newScreen = lib("gen12/screen")({
     common = common, surface = surface, dex = dex, clip = clip,
     here = function() return dex.here(mod) end, hereOn = settings.hereOn,
+    typesOn = settings.typesOn,
     attach = function(screen)
       screen.gridChoice, screen.setGridChoice = settings.gridChoice, settings.setGridChoice
       pictures.attach(screen, settings, colours)

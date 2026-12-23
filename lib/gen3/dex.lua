@@ -62,4 +62,14 @@ function dex.name(species)
   return "-----"
 end
 
+function dex.types(e)
+  local ok, types = pcall(Pokemon3.types, e.species)
+  return ok and types or {}
+end
+
+function dex.typeName(id)
+  local ok, name = pcall(function() return require("src.core.game3.battle.types").name(id) end)
+  return ok and type(name) == "string" and name or tostring(id)
+end
+
 return dex

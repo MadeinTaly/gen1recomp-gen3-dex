@@ -92,7 +92,7 @@ return function(mod, self, common, isGen2, clip)
 
   -- a row has `step` (left, right, A) or `open` (A)
   function self.viewRows()
-    return {
+    local rows = {
       { label = "SHOW",
         value = function() return FILTERS[self.filter].label end,
         step = function(d)
@@ -111,10 +111,22 @@ return function(mod, self, common, isGen2, clip)
           self.openNews()
         end },
     }
+    local types = self.types()
+    if #types > 0 then
+      table.insert(rows, 2, { label = "TYPE",
+        value = function() return self.type and self.typeName(self.type) or "ANY" end,
+        step = function(d)
+          self.type = common.stepType(types, self.type, d)
+          self.index = 0
+          self.rebuild()
+        end })
+    end
+    return rows
   end
 
   function self.updateView(input)
     local rows = self.viewRows()
+    self.view.row = math.min(self.view.row, #rows) -- an option can take a row away
     local row = rows[self.view.row]
     if input:wasPressed("b") or input:wasPressed("select") then
       self.view = nil

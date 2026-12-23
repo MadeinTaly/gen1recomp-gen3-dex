@@ -1144,10 +1144,12 @@ do
 
     press("select"); s:update()
     local rows = s.viewRows()
-    T.eq(rows[2] and rows[2].label, "THEME",
+    local theme
+    for i, row in ipairs(rows) do if row.label == "THEME" then theme = i end end
+    T.check(theme ~= nil,
       "il pannello ha una riga THEME, non due righe da scorrere al buio")
 
-    s.view.row = 2
+    s.view.row = theme
     press("a"); s:update()
     T.check(s.view == nil and s.pick ~= nil,
       "A su THEME apre il selettore invece di cambiare un valore")
@@ -1174,7 +1176,7 @@ do
 
     -- A tiene quella scelta
     press("select"); s:update()
-    s.view.row = 2
+    s.view.row = theme
     press("a"); s:update()
     press("down"); s:update()
     local chosen = s.pick.scenes[s.pick.at]
@@ -2129,6 +2131,154 @@ for generation = 1, 2 do
   D.encounters, D.gen2Encounters = nil, nil
   T.eq(show("here"), nil, label .. "and where the game has no encounter data")
   hereRun.release()
+end
+
+-- ------- a small dex of our own, for TYPE, SORT and EVO
+
+-- Eight species: a three-stage line, a branching one with a baby before it,
+-- and one that evolves neither way. Numbers, names and types disagree on
+-- purpose, so every order is its own.
+local function smallDex(generation)
+  local D = T.fixtures.fresh()
+  setmetatable(D, { __index = function(_, k)
+    local v = Data[k]
+    if type(v) == "function" then return v end
+    return nil
+  end })
+  local base = D.pokemon.FIXMON_A
+  D.pokemon = {}
+  local function add(id, n, name, types, into)
+    local def = {}
+    for k, v in pairs(base) do def[k] = v end
+    def.id, def.dex, def.index, def.name, def.types = id, n, n, name, types
+    def.evolutions = {}
+    for i, target in ipairs(into or {}) do
+      def.evolutions[i] = { method = "LEVEL", level = 16,
+        [generation == 2 and "into" or "species"] = target }
+    end
+    D.pokemon[id] = def
+  end
+  add("LINE1", 1, "MOSS", { "GRASS", "POISON" }, { "LINE2" })
+  add("LINE2", 2, "FERN", { "GRASS", "POISON" }, { "LINE3" })
+  add("LINE3", 3, "TREE", { "GRASS", "POISON" })
+  add("FORK", 4, "FOX", { "NORMAL" }, { "FORKA", "FORKB", "FORKC" })
+  add("FORKA", 5, "WAVE", { "WATER" })
+  add("FORKB", 6, "BOLT", { "FIRE" })
+  add("FORKC", 7, "ASH", { "FIRE" })
+  add("ALONE", 8, "ALOE", { "PSYCHIC_TYPE" })
+  return D
+end
+
+-- `seen` and `owned` are lists of ids
+local function smallGame(generation, seen, owned)
+  local D = smallDex(generation)
+  local r = T.sdk.loadMod(DIR, { data = D, generation = generation })
+  local options = { fullscreen = false, touch = false }
+  r.loader.modOptions = { gen3_dex = options }
+  r.loader.modSave = { gen3_dex = { newsSeen = NEWS_SEEN_FUTURE } }
+  local g = fakeGame(0, 0)
+  g.data = D
+  local dex = { seen = {}, owned = {} }
+  for _, id in ipairs(seen) do dex.seen[id] = true end
+  for _, id in ipairs(owned) do dex.seen[id], dex.owned[id] = true, true end
+  g.save = { generation = generation, pokedex = dex }
+  r.loader.game = g
+  return D.screens.Gen3Dex.new(g), options, r, g
+end
+
+local function idsOf(s)
+  local out = {}
+  for i, e in ipairs(s.entries) do out[i] = e.def.id end
+  return table.concat(out, " ")
+end
+
+local function rowOf(s, label)
+  for _, row in ipairs(s.viewRows()) do if row.label == label then return row end end
+  return nil
+end
+
+local function textOf(s)
+  local text, real = {}, Font.draw
+  Font.draw = function(str) text[#text + 1] = tostring(str) end
+  local ok, err = pcall(s.draw, s)
+  Font.draw = real
+  T.check(ok, "the screen draws (" .. tostring(err) .. ")")
+  return "|" .. table.concat(text, "|") .. "|"
+end
+
+-- the whole of a SHOW / TYPE / SORT wheel, back to where it started
+local function pick(s, label, value)
+  for _ = 1, 12 do
+    local row = rowOf(s, label)
+    if row.value() == value then return true end
+    row.step(1)
+  end
+  return false
+end
+
+-- ------- TYPE: one type, among the species already met
+
+for generation = 1, 2 do
+  local label = "gen " .. generation .. " TYPE: "
+  local s, options, r, g = smallGame(generation, { "FORKB", "FORKA" }, { "LINE1", "FORKC" })
+  local wheel = {}
+  for _ = 1, 6 do
+    wheel[#wheel + 1] = rowOf(s, "TYPE").value()
+    rowOf(s, "TYPE").step(1)
+  end
+  T.eq(table.concat(wheel, " "), "ANY FIRE GRASS POISON WATER ANY",
+    label .. "the wheel has the types met and no other")
+  s.type = nil; s.rebuild()
+
+  s.index = 7
+  T.check(pick(s, "TYPE", "GRASS"), label .. "GRASS can be picked")
+  T.eq(idsOf(s), "LINE1", label .. "a species never met is not listed, though it is GRASS")
+  T.eq(s.index, 0, label .. "and the cursor is on the first of the shorter list")
+  T.check(textOf(s):find("GRASS", 1, true) ~= nil, label .. "the header says which type")
+  pick(s, "TYPE", "POISON")
+  T.eq(idsOf(s), "LINE1", label .. "the second type counts too")
+
+  pick(s, "TYPE", "FIRE")
+  T.eq(idsOf(s), "FORKB FORKC", label .. "both FIRE species met")
+  pick(s, "SHOW", "OWNED")
+  T.eq(idsOf(s), "FORKC", label .. "with OWNED, the caught one")
+  pick(s, "SHOW", "MISSING")
+  T.eq(idsOf(s), "FORKB", label .. "with MISSING, the one only seen")
+
+  -- with HERE
+  local here = { LINE2 = true, FORKB = true, FORKA = true }
+  s.here = function() return here end
+  pick(s, "SHOW", "HERE")
+  T.eq(idsOf(s), "FORKB", label .. "with HERE, the FIRE one of this map")
+
+  -- nothing left: every key and the drawing survive it
+  pick(s, "SHOW", "SEEN ONLY")
+  pick(s, "TYPE", "GRASS")
+  T.eq(#s.entries, 0, label .. "SEEN ONLY and GRASS is empty")
+  for _, k in ipairs({ "left", "right", "up", "down", "start", "a" }) do
+    press(k); s:update()
+    T.eq(s.index, 0, label .. k .. " on an empty list moves nothing")
+  end
+  T.check(s.choice == nil, label .. "and A opens nothing")
+  T.eq(s.pageBy(1), false, label .. "a drag turns no page")
+  T.eq(s.touchTap(0), false, label .. "a tap opens nothing")
+  T.check(textOf(s):find("NOTHING HERE", 1, true) ~= nil, label .. "and it says so")
+
+  -- off while in use, with the panel open on its last row
+  pick(s, "SHOW", "ALL")
+  press("select"); s:update()
+  s.view.row = #s.viewRows()
+  options.types = false
+  pressed = {}; s:update()
+  T.eq(#s.entries, 8, label .. "switched off, the whole dex is back")
+  T.eq(rowOf(s, "TYPE"), nil, label .. "and the row is gone")
+  T.check(textOf(s):find("GRASS", 1, true) == nil, label .. "and so is the header's type")
+  options.types = nil
+  T.check(rowOf(s, "TYPE") ~= nil, label .. "by default it is there")
+
+  g.save.pokedex = { seen = {}, owned = {} }
+  T.eq(rowOf(r.data.screens.Gen3Dex.new(g), "TYPE"), nil, label .. "with nobody met there is no type to pick")
+  r.release()
 end
 
 T.finish("gen3_dex")

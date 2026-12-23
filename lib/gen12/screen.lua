@@ -3,10 +3,13 @@
 local Font = require("src.render.Font")
 local PaletteFX = require("src.render.PaletteFX")
 local Strings = require("src.core.Strings")
+local TypeChart = require("src.battle.TypeChart")
 
 -- how strongly a seen-but-not-caught species is drawn
 local DIM_SEEN = 0.3
 local TEXT_X = 4
+
+local function typesOf(e) return e.def.types or {} end
 
 -- Corner brackets, not an outline: they read at any cell size.
 local function drawCursor(x, y, cell)
@@ -46,7 +49,9 @@ return function(deps)
       for _, e in ipairs(all) do
         if e.state ~= "unknown" then seen = seen + 1 end
         if e.state == "owned" then owned = owned + 1 end
-        if here and here[e.def.id] or not here and common.keeps(filter, e.state) then
+        local shown
+        if here then shown = here[e.def.id] else shown = common.keeps(filter, e.state) end
+        if shown and common.isType(e, self.type, typesOf) then
           out[#out + 1] = e
         end
       end
@@ -54,6 +59,14 @@ return function(deps)
       if self.index >= #out then self.index = math.max(0, #out - 1) end
     end
     self.rebuild()
+
+    function self.typeName(id) return TypeChart.displayName(id, game.data) end
+
+    -- empty when TYPE FILTER is off or nothing was met yet
+    function self.types()
+      if not deps.typesOn() then return {} end
+      return common.metTypes(dex.entries(game), typesOf, self.typeName)
+    end
 
     -- ------- the page
 
@@ -162,8 +175,12 @@ return function(deps)
 
     -- An option turned off while its feature is in use leaves nothing of it.
     local function dropDisabled()
-      if FILTERS[self.filter].id == "here" and not deps.hereOn() then
-        self.filter, self.index = 1, 0
+      local hereGone = FILTERS[self.filter].id == "here" and not deps.hereOn()
+      local typeGone = self.type ~= nil and not deps.typesOn()
+      if hereGone then self.filter = 1 end
+      if typeGone then self.type = nil end
+      if hereGone or typeGone then
+        self.index = 0
         self.rebuild()
       end
     end
@@ -242,8 +259,13 @@ return function(deps)
         love.graphics.rectangle("fill", 0, L.h - 24, L.w, 24)
       end
       love.graphics.setColor(0, 0, 0, 1)
-      caption(Strings("POKeDEX %d/%d %s",
-        self.owned, self.total, FILTERS[self.filter].label), 4)
+      local filter = FILTERS[self.filter].label
+      if self.type then
+        -- the type before the counts: a narrow screen cuts the end
+        caption(Strings("%s %s %d/%d", filter, self.typeName(self.type), self.owned, self.total), 4)
+      else
+        caption(Strings("POKeDEX %d/%d %s", self.owned, self.total, filter), 4)
+      end
 
       local start = self.pageStart()
       drawCells(L, start, onScene)

@@ -8,8 +8,12 @@ local CELL = { big = 32, classic = 24 }
 return function(mod, common)
   local option = common.option
 
+  -- The Pokedex of Ruby, Sapphire and Emerald already searches by type.
+  local okF, family = pcall(function() return require("src.core.game3.profile").active().family end)
+  local hasTypes = not (okF and family == "rse")
+
   -- The Gen 1/2 options that mean something here, same names and defaults.
-  mod.options:define({
+  local rows = {
     { key = "grid", label = "GRID", type = "choice", default = "big",
       choices = { { "BIG", "big" }, { "CLASSIC", "classic" } } },
     { key = "first", label = "FIRST FILTER", type = "choice", default = "all",
@@ -27,7 +31,11 @@ return function(mod, common)
       choices = { { "ALL", "all" }, { "ONE", "one" }, { "OFF", "off" } } },
     { key = "cry", label = "CRY ON CURSOR", type = "toggle", default = true },
     { key = "card", label = "DATA CARD", type = "toggle", default = true },
-  })
+  }
+  if hasTypes then
+    rows[#rows + 1] = { key = "types", label = "TYPE FILTER", type = "toggle", default = true }
+  end
+  mod.options:define(rows)
 
   local settings = { zoomSteps = ZOOM, defaultCell = CELL.big }
 
@@ -48,6 +56,7 @@ return function(mod, common)
     common.remember("zoom3", ZOOM[to])
   end
 
+  function settings.typesOn() return hasTypes and option("types", true) ~= false end
   function settings.cardOn() return option("card", true) ~= false end
   function settings.fullOn() return option("fullscreen", true) ~= false end
   function settings.touchOn() return option("touch", true) ~= false end
