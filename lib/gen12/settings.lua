@@ -35,6 +35,7 @@ return function(mod, common)
     { key = "here", label = "HERE FILTER", type = "toggle", default = true },
     { key = "types", label = "TYPE FILTER", type = "toggle", default = true },
     { key = "evo", label = "EVO LINE", type = "toggle", default = true },
+    { key = "sort", label = "SORT", type = "toggle", default = true },
   })
 
   local settings = {}
@@ -61,6 +62,8 @@ return function(mod, common)
   function settings.typesOn() return option("types", true) == true end
 
   function settings.evoOn() return option("evo", true) == true end
+
+  function settings.sortOn() return option("sort", true) == true end
 
   function settings.animMode() return option("anim", "all") or "all" end
 

@@ -2355,6 +2355,60 @@ for generation = 1, 2 do
   r.release()
 end
 
+-- ------- SORT: number, name, type; the species never met last
+
+for generation = 1, 2 do
+  local label = "gen " .. generation .. " SORT: "
+  -- met: TREE 3 GRASS, FOX 4 NORMAL, BOLT 6 FIRE, ASH 7 FIRE
+  local s, options, r = smallGame(generation, { "FORKB", "FORK" }, { "LINE3", "FORKC" })
+  T.eq(rowOf(s, "SORT").value(), "NUMBER", label .. "it opens by number")
+  T.eq(idsOf(s), "LINE1 LINE2 LINE3 FORK FORKA FORKB FORKC ALONE", label .. "with the gaps where they were")
+  s.index = 7
+  rowOf(s, "SORT").step(1)
+  T.eq(rowOf(s, "SORT").value(), "NAME", label .. "then by name")
+  T.eq(idsOf(s), "FORKC FORKB FORK LINE3 LINE1 LINE2 FORKA ALONE",
+    label .. "the met by name, the others last in dex order")
+  T.eq(s.index, 0, label .. "from the first cell")
+  rowOf(s, "SORT").step(1)
+  T.eq(rowOf(s, "SORT").value(), "TYPE", label .. "then by type")
+  T.eq(idsOf(s), "FORKB FORKC LINE3 FORK LINE1 LINE2 FORKA ALONE",
+    label .. "FIRE, GRASS, NORMAL, and by number inside a type")
+
+  -- the name and the type of a species never met change nothing
+  local before = idsOf(s)
+  local hidden = r.data.pokemon.ALONE
+  hidden.name, hidden.types = "AAAA", { "BUG" }
+  s.rebuild()
+  T.eq(idsOf(s), before, label .. "a species never met does not move by type")
+  rowOf(s, "SORT").step(-1)
+  T.check(idsOf(s):find("ALONE$") ~= nil, label .. "nor by name")
+
+  -- on top of the filters
+  pick(s, "SHOW", "MISSING")
+  T.eq(idsOf(s), "FORKB FORK LINE1 LINE2 FORKA ALONE", label .. "MISSING is sorted too")
+  pick(s, "TYPE", "FIRE")
+  T.eq(idsOf(s), "FORKB", label .. "and TYPE")
+  s.type = nil
+  s.here = function() return { LINE1 = true, FORK = true, FORKA = true, FORKC = true } end
+  pick(s, "SHOW", "HERE")
+  T.eq(idsOf(s), "FORKC FORK LINE1 FORKA", label .. "and HERE")
+  pick(s, "SORT", "NUMBER")
+  T.eq(idsOf(s), "FORK FORKC LINE1 FORKA",
+    label .. "in HERE the species never met are last by number too")
+
+  pick(s, "SHOW", "ALL")
+  pick(s, "SORT", "NAME")
+  s.index = 3
+  options.sort = false
+  pressed = {}; s:update()
+  T.eq(idsOf(s), "LINE1 LINE2 LINE3 FORK FORKA FORKB FORKC ALONE", label .. "off, it is by number again")
+  T.eq(s.index, 0, label .. "from the first cell")
+  T.eq(rowOf(s, "SORT"), nil, label .. "without its row")
+  options.sort = nil
+  T.check(rowOf(s, "SORT") ~= nil, label .. "by default it is there")
+  r.release()
+end
+
 -- the panel stays on the surface, five branches included, on the smallest screen
 do
   local s = smallGame(1, { "FORK" }, {})

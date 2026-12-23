@@ -9,6 +9,8 @@ local TypeChart = require("src.battle.TypeChart")
 local DIM_SEEN = 0.3
 local TEXT_X = 4
 
+local ORDERS = { "NUMBER", "NAME", "TYPE" }
+
 local function typesOf(e) return e.def.types or {} end
 
 -- Corner brackets, not an outline: they read at any cell size.
@@ -36,10 +38,32 @@ return function(deps)
       isOpaque = true,
       index = 0,      -- zero-based, into the filtered list
       filter = 1,
+      order = 1,
     }
 
     -- nil where HERE has nothing to show, or is switched off
     function self.here() return deps.hereOn() and deps.here() or nil end
+
+    function self.typeName(id) return TypeChart.displayName(id, game.data) end
+    function self.orderName() return ORDERS[self.order] end
+
+    -- By name or type the species never met go last, in dex order: among the
+    -- others their place would tell who they are. In HERE always, since there
+    -- they do not show their number.
+    local function sort(entries, here)
+      local order = self.orderName()
+      if order == "NUMBER" and not here then return end
+      local function key(e)
+        if order == "NAME" then return e.def.name end
+        return order == "TYPE" and self.typeName(typesOf(e)[1] or "") or ""
+      end
+      table.sort(entries, function(a, b)
+        local lastA, lastB = a.state == "unknown", b.state == "unknown"
+        if lastA ~= lastB then return lastB end
+        if not lastA and key(a) ~= key(b) then return key(a) < key(b) end
+        return a.n < b.n
+      end)
+    end
 
     function self.rebuild()
       local filter = FILTERS[self.filter].id
@@ -55,17 +79,22 @@ return function(deps)
           out[#out + 1] = e
         end
       end
+      sort(out, here)
       self.entries, self.seen, self.owned, self.total = out, seen, owned, #all
       if self.index >= #out then self.index = math.max(0, #out - 1) end
     end
     self.rebuild()
 
-    function self.typeName(id) return TypeChart.displayName(id, game.data) end
-
     -- empty when TYPE FILTER is off or nothing was met yet
     function self.types()
       if not deps.typesOn() then return {} end
       return common.metTypes(dex.entries(game), typesOf, self.typeName)
+    end
+
+    function self.stepOrder(d)
+      self.order = (self.order - 1 + d) % #ORDERS + 1
+      self.index = 0
+      self.rebuild()
     end
 
     -- ------- the page
@@ -178,9 +207,11 @@ return function(deps)
       local hereGone = FILTERS[self.filter].id == "here" and not deps.hereOn()
       if not deps.evoOn() then self.evo = nil end
       local typeGone = self.type ~= nil and not deps.typesOn()
+      local orderGone = self.order ~= 1 and not deps.sortOn()
       if hereGone then self.filter = 1 end
       if typeGone then self.type = nil end
-      if hereGone or typeGone then
+      if orderGone then self.order = 1 end
+      if hereGone or typeGone or orderGone then
         self.index = 0
         self.rebuild()
       end

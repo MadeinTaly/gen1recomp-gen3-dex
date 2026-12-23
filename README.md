@@ -103,6 +103,7 @@ file.
 | **SELECT** | open the `VIEW` panel: the filter, the backdrop chooser and `WHAT'S NEW` |
 | `SHOW` → `HERE` | in that panel, only the species in the grass and water of the map you are on (on Gold, at any hour); one you have never met is an empty cell. Skipped where the map has none to show. Not on Gen 3. `HERE FILTER` off takes it out |
 | `TYPE` | in that panel, only one type, among the species you have already met. It adds to `SHOW`, `HERE` included |
+| `SORT` | in that panel, `NUMBER`, `NAME` or `TYPE`. By name and by type the species you have never met come last, in dex order, so their place gives nothing away; in `HERE` they always do. It opens by `NUMBER`. Not on Gen 3, whose own Pokedexes sort by themselves |
 | **B** | out |
 
 ## WHAT'S NEW
@@ -128,6 +129,7 @@ the next version — `SELECT → WHAT'S NEW` reopens it whenever you like.
 | `HERE FILTER` | on / off | whether `SHOW` offers `HERE` (on by default; Gen 1 and Gold) |
 | `TYPE FILTER` | on / off | whether the `VIEW` panel has the `TYPE` row (on by default) |
 | `EVO LINE` | on / off | whether the species menu has `EVO` (on by default) |
+| `SORT` | on / off | whether the `VIEW` panel has the `SORT` row (on by default; Gen 1 and Gold) |
 | `FULL SCREEN` | on / off | takes the shape of the device instead of a Game Boy screen and spends the room on **more rows** — as many as fit at whatever cell `GRID` picked (`CLASSIC` fits about four times as many entries as `BIG`). Works on Gold too |
 | `BACKDROP` | `SCENE` / `SOFT` / `PAPER` / `MINT` / `PEACH` / `WHITE` | what is behind the list. `SCENE` (the default) is one of **fourteen**: six drawn here, and eight CC0 tiles by Kenney, cron, Gabottles, caeles and ZaninDevelopers. Chosen in game with **SELECT → A on THEME**: up and down pick the place, left and right the artist, `A` keeps it. Your own can ship here too — [CONTEST.md](CONTEST.md) says how. With [gen3_box](https://github.com/MadeinTaly/gen1recomp-gen3-boxes) 1.15.0+ installed its wallpapers join the same chooser — 26 places and 103 backdrops between the two |
 

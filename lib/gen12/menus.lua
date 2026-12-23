@@ -114,6 +114,9 @@ return function(mod, self, common, isGen2, clip, settings)
           self.openNews()
         end },
     }
+    if settings.sortOn() then
+      table.insert(rows, 2, { label = "SORT", value = self.orderName, step = self.stepOrder })
+    end
     local types = self.types()
     if #types > 0 then
       table.insert(rows, 2, { label = "TYPE",
