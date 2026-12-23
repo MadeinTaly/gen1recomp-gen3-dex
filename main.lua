@@ -48,6 +48,7 @@ end
 
 local function gen12(mod, lib, common)
   local SCREEN = "Gen3Dex"
+  common.filters[#common.filters + 1] = { id = "here", label = "HERE" }
   local settings = lib("gen12/settings")(mod, common)
   local surface = lib("gen12/surface")(settings)
   local clip = lib("gen12/clip")
@@ -61,8 +62,10 @@ local function gen12(mod, lib, common)
   local menus = lib("gen12/menus")
   local touch = lib("gen12/touch")
 
+  local dex = lib("gen12/dex")
   local newScreen = lib("gen12/screen")({
-    common = common, surface = surface, dex = lib("gen12/dex"), clip = clip,
+    common = common, surface = surface, dex = dex, clip = clip,
+    here = function() return dex.here(mod) end,
     attach = function(screen)
       screen.gridChoice, screen.setGridChoice = settings.gridChoice, settings.setGridChoice
       pictures.attach(screen, settings, colours)

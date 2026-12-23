@@ -31,4 +31,23 @@ function dex.entries(game)
   return out
 end
 
+-- The species the current map's grass and water hold, or nil when there are
+-- none to read: no map, no data, or a map without wild Pokemon. The engine's
+-- own query, because Gen 1 and Gold store these tables differently.
+function dex.here(mod)
+  local found = {}
+  pcall(function()
+    local world = mod.world
+    local map = world:current().mapId
+    local function add(terrain, opts)
+      local result = world:effectiveEncounters(map, terrain, opts)
+      for species in pairs(result and result.dist or {}) do found[species] = true end
+    end
+    -- Gold's grass changes with the hour; Gen 1 ignores the option
+    for _, daytime in ipairs({ "MORN", "DAY", "NITE" }) do add("grass", { daytime = daytime }) end
+    add("water")
+  end)
+  return next(found) and found or nil
+end
+
 return dex

@@ -97,6 +97,9 @@ return function(mod, self, common, isGen2, clip)
         value = function() return FILTERS[self.filter].label end,
         step = function(d)
           self.filter = (self.filter - 1 + d) % #FILTERS + 1
+          if FILTERS[self.filter].id == "here" and not self.here() then
+            self.filter = (self.filter - 1 + d) % #FILTERS + 1
+          end
           self.index = 0
           self.rebuild()
         end },

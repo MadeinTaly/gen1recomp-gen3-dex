@@ -100,6 +100,7 @@ file.
 | **A** | `DATA` / `CRY` / `AREA` — see below |
 | **START** | jump a page |
 | **SELECT** | open the `VIEW` panel: the filter, the backdrop chooser and `WHAT'S NEW` |
+| `SHOW` → `HERE` | in that panel, only the species in the grass and water of the map you are on (on Gold, at any hour); one you have never met is an empty cell. Skipped where the map has none to show. Not on Gen 3 |
 | **B** | out |
 
 ## WHAT'S NEW

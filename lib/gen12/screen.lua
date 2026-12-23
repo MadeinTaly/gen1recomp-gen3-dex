@@ -35,14 +35,19 @@ return function(deps)
       filter = 1,
     }
 
+    self.here = deps.here
+
     function self.rebuild()
       local filter = FILTERS[self.filter].id
+      local here = filter == "here" and (self.here() or {})
       local all = dex.entries(game)
       local out, seen, owned = {}, 0, 0
       for _, e in ipairs(all) do
         if e.state ~= "unknown" then seen = seen + 1 end
         if e.state == "owned" then owned = owned + 1 end
-        if common.keeps(filter, e.state) then out[#out + 1] = e end
+        if here and here[e.def.id] or not here and common.keeps(filter, e.state) then
+          out[#out + 1] = e
+        end
       end
       self.entries, self.seen, self.owned, self.total = out, seen, owned, #all
       if self.index >= #out then self.index = math.max(0, #out - 1) end
@@ -208,6 +213,8 @@ return function(deps)
     local function entryLine()
       local e = self.entries[self.index + 1]
       if not e then return Strings("NOTHING HERE") end
+      -- on a list this short the number alone would name the species
+      if e.state == "unknown" and FILTERS[self.filter].id == "here" then return "-----" end
       local number = ("%%0%dd"):format((game.data.constants or {}).dexDigits or 3):format(e.n)
       return number .. " " .. (e.state == "unknown" and "-----" or e.def.name)
     end

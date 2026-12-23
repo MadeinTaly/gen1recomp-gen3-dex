@@ -127,7 +127,8 @@ do
   press("select"); s:update()
   T.check(s.view ~= nil, "SELECT apre il pannello invece di ciclare al buio")
   local names, counts = {}, {}
-  for i = 1, #run.loader.exports.gen3_dex.filters do
+  -- without the last, HERE: this game has no map, so the panel steps over it
+  for i = 1, #run.loader.exports.gen3_dex.filters - 1 do
     names[i] = run.loader.exports.gen3_dex.filters[i].label
     counts[i] = #s.entries
     press("right"); s:update()
@@ -2042,6 +2043,77 @@ do
     ("a finger lands where CLASSIC is drawn (%s,%s, want %s,%s)"):format(x2, y2, x, y))
   store.grid = "big"
   G.getDimensions = realDim
+end
+
+-- ------- HERE: the wild species of the map underfoot, on both table shapes
+
+for generation = 1, 2 do
+  local label = "gen " .. generation .. ": "
+  local D = T.fixtures.fresh()
+  setmetatable(D, { __index = function(_, k)
+    local v = Data[k]
+    if type(v) == "function" then return v end
+    return nil
+  end })
+  local hereRun = T.sdk.loadMod(DIR, { data = D, generation = generation })
+  hereRun.loader.modOptions = { gen3_dex = { fullscreen = false, touch = false } }
+  hereRun.loader.modSave = { gen3_dex = { newsSeen = NEWS_SEEN_FUTURE } }
+  local A, C = "FIXMON_A", "FIXMON_C"
+  if generation == 2 then
+    D.gen2Encounters = {
+      grass = { FIX_ROUTE = { rates = { MORN = 25, DAY = 25, NITE = 25 }, slots = {
+        MORN = { { species = A, level = 2 } }, DAY = { { species = A, level = 2 } },
+        NITE = { { species = C, level = 2 } } } } },
+      water = {}, swarmGrass = {}, swarmWater = {},
+    }
+  end
+  local g = fakeGame(0, 0)
+  g.data = D
+  g.save = { generation = generation, pokedex = { seen = { [A] = true }, owned = {} } }
+  local world = { isOverworld = true, map = { id = "FIX_ROUTE" } }
+  g.overworld, g.world = world, world
+  hereRun.loader.game = g
+
+  local function show(id)
+    local s = D.screens.Gen3Dex.new(g)
+    press("select"); s:update()
+    local filters = hereRun.loader.exports.gen3_dex.filters
+    for _ = 1, #filters do
+      press("right"); s:update()
+      if filters[s.filter].id == id then return s end
+    end
+    return nil
+  end
+
+  local s = show("here")
+  T.check(s ~= nil, label .. "SHOW reaches HERE on a map with wild Pokemon")
+  if s then
+    local ids = {}
+    for _, e in ipairs(s.entries) do ids[e.def.id] = e.state end
+    T.eq(#s.entries, 2, label .. "HERE lists the map's species and no other")
+    T.eq(ids[A], "seen", label .. "the one met")
+    T.eq(ids[C], "unknown", label .. "and the one never met, still unknown")
+
+    local drawn, text = {}, {}
+    local realPicture, realIcon, realDraw = s.drawPicture, s.drawMenuIcon, Font.draw
+    s.view = nil
+    s.drawMenuIcon = function(def) drawn[def.id] = true; return true end
+    s.drawPicture = function(e) drawn[e.def.id] = true end
+    Font.draw = function(str) text[#text + 1] = tostring(str) end
+    for i, e in ipairs(s.entries) do if e.def.id == C then s.index = i - 1 end end
+    s:draw()
+    s.drawPicture, s.drawMenuIcon, Font.draw = realPicture, realIcon, realDraw
+    local all = table.concat(text, "|")
+    T.check(drawn[A] and not drawn[C], label .. "the species never met is an empty cell")
+    T.check(all:find("|-----|", 1, true) ~= nil, label .. "with neither name nor number (" .. all .. ")")
+  end
+
+  world.map.id = "FIX_TOWN"
+  T.eq(show("here"), nil, label .. "HERE is stepped over on a map without wild Pokemon")
+  world.map.id = "FIX_ROUTE"
+  D.encounters, D.gen2Encounters = nil, nil
+  T.eq(show("here"), nil, label .. "and where the game has no encounter data")
+  hereRun.release()
 end
 
 T.finish("gen3_dex")
