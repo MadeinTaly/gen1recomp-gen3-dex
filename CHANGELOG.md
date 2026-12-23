@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.24.0-beta.1 -- HERE, TYPE, SORT and the evolution line
+
+**This is a prerelease.** Everything below is checked in the suite and none of
+it has been played in the real game yet, on any version. The launcher does not
+offer it as an update: Launcher, MODS, this mod, Versions, the one marked `pre`.
+
+Four new things, each on by default and each with its own option to take it
+away. None of them says anything about a species you have never met.
+
+- **HERE** (Red, Blue, Yellow, Gold). SELECT, then SHOW: the wild species in the
+  grass and water of the map you are on. One you have never met is an empty
+  cell without its number, after the others. Fishing, Headbutt and one-off
+  encounters are not in it. Option: `HERE FILTER`.
+- **TYPE** (Red, Blue, Yellow, Gold, FireRed, LeafGreen). Only one type, among
+  the species you have met, on top of the filter you are using. SELECT, then
+  TYPE; on FireRed and LeafGreen, START, then TYPE. Ruby, Sapphire and Emerald
+  already search by type in their own Pokedex. Option: `TYPE FILTER`.
+- **EVO LINE** (every game). The whole line, branches side by side; a stage you
+  have never met is an empty box. A, then EVO; on Gen 3, START, then EVO LINE.
+  Option: `EVO LINE`.
+- **SORT** (Red, Blue, Yellow, Gold). By number, name or type, from SELECT. By
+  name and by type the species never met go last. It opens by number, as
+  before. The Gen 3 Pokedexes have orders of their own. Option: `SORT`.
+
+Fixed:
+
+- Gold: AREA opened the entry pages instead of the nest map.
+- Gen 3: a species never met cried under the cursor and opened its page.
+- A seen species' faded picture could lose the engine's canvas, and the scale
+  on Gold.
+- The cursor lost its column when it wrapped over a short last row.
+- Taps reached the grid under the species menu, and after a pinch.
+- Gen 3: the last line of a WHAT'S NEW page ran into its footer.
+
 ## 0.23.1 -- no support link
 
 - The support link is gone from the mod's details and from the README.

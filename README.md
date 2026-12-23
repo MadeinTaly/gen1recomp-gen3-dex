@@ -100,7 +100,7 @@ file.
 | D-pad | move the cursor |
 | **A** | `DATA` / `CRY` / `AREA` / `EVO` — see below |
 | **START** | jump a page |
-| **SELECT** | open the `VIEW` panel: the filter, the backdrop chooser and `WHAT'S NEW` |
+| **SELECT** | open the `VIEW` panel: the filter, the order, the type, the backdrop chooser and `WHAT'S NEW` |
 | `SHOW` → `HERE` | in that panel, only the species in the grass and water of the map you are on (on Gold, at any hour); one you have never met is an empty cell. Skipped where the map has none to show. Not on Gen 3. `HERE FILTER` off takes it out |
 | `TYPE` | in that panel, only one type, among the species you have already met. It adds to `SHOW`, `HERE` included |
 | `SORT` | in that panel, `NUMBER`, `NAME` or `TYPE`. By name and by type the species you have never met come last, in dex order, so their place gives nothing away; in `HERE` they always do. It opens by `NUMBER`. Not on Gen 3, whose own Pokedexes sort by themselves |
@@ -112,8 +112,8 @@ Most of what this mod does lives behind a menu or an option — the backdrops,
 `FULL SCREEN`, the filter — and a screen that looks the same as last week is a
 screen where nothing happened. So the first time the Pokédex opens after an
 update, or after you install it, a **WHAT'S NEW** popup says what changed and
-**where the thing is**: which panel, which option row, which keys. Six pages,
-ordered by how hard the feature is to reach, with the accent colour on the line
+**where the thing is**: which panel, which option row, which keys. The newest
+features come first, with the accent colour on the line
 that names it. `A` turns the page, `B` closes, and it does not come back until
 the next version — `SELECT → WHAT'S NEW` reopens it whenever you like.
 

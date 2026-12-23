@@ -251,7 +251,7 @@ return function(Grid, common, settings, paint, skin, layout, dex, news)
 
   function Grid:drawNews(frame, skinned)
     local page = news.pages[self.news] or news.pages[1]
-    local w, h = math.min(frame.W - 16, 224), 112
+    local w, h = math.min(frame.W - 16, 224), 126
     local x, y = math.floor((frame.W - w) / 2), math.floor((frame.H - h) / 2)
     popup(frame, skinned, x, y, w, h, 0.75)
     label(string.format("WHAT'S NEW %s  %d/%d", news.version, self.news, #news.pages), x + 8, y + 4, DIM)

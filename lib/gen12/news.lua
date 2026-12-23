@@ -6,11 +6,70 @@ local Strings = require("src.core.Strings")
 
 -- NOT the manifest's version: bump it when a page describes something a player
 -- can now do and could not before. A release that only fixes bugs leaves it.
-local VERSION = "0.19.0"
+local VERSION = "0.24.0"
 local ACCENT = { 32, 96, 208 }
 
 -- a line is { text, highlighted }
 local PAGES = {
+  {
+    title = "HERE",
+    lines = {
+      { "SELECT, then SHOW", true },
+      { "until HERE.", true },
+      { "The wild Pokemon" },
+      { "of the map you" },
+      { "are on." },
+      { "" },
+      { "To turn it off:" },
+      { "START - MODS -" },
+      { "OPTIONS -" },
+      { "HERE FILTER" },
+    },
+  },
+  {
+    title = "TYPE",
+    lines = {
+      { "SELECT, then TYPE", true },
+      { "Only one type, of" },
+      { "those you met." },
+      { "SHOW still works" },
+      { "with it." },
+      { "" },
+      { "To turn it off:" },
+      { "START - MODS -" },
+      { "OPTIONS -" },
+      { "TYPE FILTER" },
+    },
+  },
+  {
+    title = "EVO LINE",
+    lines = {
+      { "A on a Pokemon,", true },
+      { "then EVO.", true },
+      { "Every stage. One" },
+      { "you never met is" },
+      { "an empty box." },
+      { "" },
+      { "To turn it off:" },
+      { "START - MODS -" },
+      { "OPTIONS -" },
+      { "EVO LINE" },
+    },
+  },
+  {
+    title = "SORT",
+    lines = {
+      { "SELECT, then SORT", true },
+      { "By number, name" },
+      { "or type. Those" },
+      { "never met go last" },
+      { "by name and type." },
+      { "" },
+      { "To turn it off:" },
+      { "START - MODS -" },
+      { "OPTIONS - SORT" },
+    },
+  },
   {
     title = "TOUCH",
     lines = {

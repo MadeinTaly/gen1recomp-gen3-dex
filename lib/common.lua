@@ -51,8 +51,9 @@ return function(mod)
   common.evoPerRow = 5
 
   -- The whole evolution line `id` is in, first stage on top: a flat list of
-  -- { id, parent, x, y }, its number of rows and its widest one. `y` is the row, `x` the
-  -- distance from the middle in cells; a stage wider than evoPerRow wraps.
+  -- { id, parent, x, y }, its number of rows and its widest one. `y` is the
+  -- row, `x` the distance from the middle in cells; a stage wider than
+  -- evoPerRow wraps.
   -- `ids` is every species, `nextOf(id)` what one evolves into. Of the branches
   -- the ones met come first: a gap between two would tell which one is missing.
   function common.evoLine(id, ids, nextOf, met)

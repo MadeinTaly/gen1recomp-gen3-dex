@@ -34,7 +34,7 @@ local function gen3(mod, lib, common)
   local skin = lib("gen3/skin")(mod, common)
   local layout = lib("gen3/layout")(settings, skin)
   local dex = lib("gen3/dex")
-  local news = lib("gen3/news")(common)
+  local news = lib("gen3/news")(common, settings)
 
   local Grid = lib("gen3/grid")(common, settings, skin, layout, dex, news)
   lib("gen3/view")(Grid, common, settings, paint, skin, layout, dex, news)

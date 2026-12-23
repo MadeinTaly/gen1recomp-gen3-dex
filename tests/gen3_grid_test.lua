@@ -829,6 +829,41 @@ do
   Pokemon3.evolutions = realEvos
 end
 
+-- ------- WHAT'S NEW: each game's own pages, inside their box
+do
+  local FrlgFont = require("src.ui.game3.frlg_font")
+  local function titles(s)
+    local out, real = {}, FrlgFont.draw
+    local bad = {}
+    s.news = 1
+    while s.news do
+      local texts = {}
+      FrlgFont.draw = function(text, x, y) texts[#texts + 1] = { text = text, x = x, y = y } end
+      s:drawNews({ W = 240, H = 160 }, false)
+      FrlgFont.draw = real
+      out[#out + 1] = texts[2].text
+      for i, t in ipairs(texts) do
+        if t.x + #t.text * 6 > 232 or t.y + 12 > 143 then bad[#bad + 1] = t.text end
+        if i > 1 and t.y - texts[i - 1].y < 12 then bad[#bad + 1] = t.text end
+      end
+      s:nextNews()
+    end
+    T.eq(table.concat(bad, "; "), "", "every line is in the box, and none over another")
+    return "|" .. table.concat(out, "|") .. "|"
+  end
+  saved.newsSeen3 = "0.23.0"
+  local s = screenWith(nil)
+  T.eq(s.news, 1, "whoever updates sees WHAT'S NEW")
+  local frlg = titles(s)
+  T.eq(screenWith(nil).news, nil, "once")
+  T.check(frlg:find("|EVO LINE|TYPE FILTER|", 1, true), "FRLG: EVO LINE and TYPE FILTER (" .. frlg .. ")")
+  local emerald = titles(rseScreen({ seen = {}, caught = {} }))
+  T.check(emerald:find("|EVO LINE|", 1, true) and not emerald:find("TYPE", 1, true),
+    "RSE: EVO LINE, and no TYPE FILTER it does not have")
+  T.check(not (frlg .. emerald):find("HERE", 1, true) and not (frlg .. emerald):find("SORT", 1, true),
+    "neither HERE nor SORT on Gen 3")
+end
+
 rse.release()
 Pokemon3.types = realTypes
 T.finish("gen3_grid")

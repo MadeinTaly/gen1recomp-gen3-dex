@@ -1,8 +1,22 @@
 -- WHAT'S NEW on Gen 3: opens by itself once per VERSION, and again from START.
 -- Its own version and its own "seen" key, so the generations never mark each
 -- other read. Bump VERSION when a page changes.
-local VERSION = "0.23.0"
+local VERSION = "0.24.0"
+local TYPE_PAGE = { title = "TYPE FILTER", lines = {
+  "START, or a tap on the",
+  "header, then TYPE: only one",
+  "type, of the POKeMON met.",
+  "SELECT still filters too.",
+  "Off: START > MODS >",
+  "Gen 3 Dex > OPTIONS." } }
 local PAGES = {
+  { title = "EVO LINE", lines = {
+    "START, or a tap on the",
+    "header, then EVO LINE: every",
+    "stage of the POKeMON you are",
+    "on. Never met: an empty box.",
+    "Off: START > MODS >",
+    "Gen 3 Dex > OPTIONS." } },
   { title = "THE DEX GRID", lines = {
     "POKeDEX on the START menu",
     "opens every species as a",
@@ -40,7 +54,8 @@ local PAGES = {
     "FULL SCREEN, TOUCH, ANIMATE." } },
 }
 
-return function(common)
+return function(common, settings)
+  if settings.hasTypes then table.insert(PAGES, 2, TYPE_PAGE) end
   return {
     version = VERSION,
     pages = PAGES,

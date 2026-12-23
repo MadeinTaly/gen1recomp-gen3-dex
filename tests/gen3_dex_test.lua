@@ -1604,6 +1604,10 @@ do
     end
   end
   local blob = table.concat(all, " ")
+  for _, option in ipairs({ "HERE FILTER", "TYPE FILTER", "EVO LINE", "SORT" }) do
+    T.check(blob:find(option, 1, true), "the notes say where " .. option .. " is turned off")
+  end
+  T.check(s2.newsOlderThan("0.19.0", s2.newsVersion), "whoever updates sees them")
   T.check(blob:find("THEME"), "le note dicono dove si cambia lo sfondo")
   T.check(blob:find("OPTIONS"), "e dove si accende il pieno schermo")
   T.check(blob:find("CONTEST"), "e che il contest esiste")

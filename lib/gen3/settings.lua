@@ -38,7 +38,7 @@ return function(mod, common)
   end
   mod.options:define(rows)
 
-  local settings = { zoomSteps = ZOOM, defaultCell = CELL.big }
+  local settings = { zoomSteps = ZOOM, defaultCell = CELL.big, hasTypes = hasTypes }
 
   -- The save first, the option second. Its own key: Gen 1/2's `grid` does not
   -- have these steps.
