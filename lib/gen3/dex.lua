@@ -62,6 +62,15 @@ function dex.name(species)
   return "-----"
 end
 
+function dex.evolutions(species)
+  local ok, rows = pcall(Pokemon3.evolutions, species)
+  local out = {}
+  for _, row in ipairs(ok and rows or {}) do
+    out[#out + 1] = tonumber(row.target or row[3])
+  end
+  return out
+end
+
 function dex.types(e)
   local ok, types = pcall(Pokemon3.types, e.species)
   return ok and types or {}

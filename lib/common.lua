@@ -48,6 +48,51 @@ return function(mod)
     return false
   end
 
+  common.evoPerRow = 5
+
+  -- The whole evolution line `id` is in, first stage on top: a flat list of
+  -- { id, parent, x, y }, its number of rows and its widest one. `y` is the row, `x` the
+  -- distance from the middle in cells; a stage wider than evoPerRow wraps.
+  -- `ids` is every species, `nextOf(id)` what one evolves into. Of the branches
+  -- the ones met come first: a gap between two would tell which one is missing.
+  function common.evoLine(id, ids, nextOf, met)
+    local before = {}
+    for _, from in ipairs(ids) do
+      for _, to in ipairs(nextOf(from)) do before[to] = before[to] or from end
+    end
+    -- `climbed` and `placed` because a mod can make a line that loops
+    local climbed = {}
+    while before[id] and not climbed[id] do
+      climbed[id] = true
+      id = before[id]
+    end
+    local nodes, rows, widest = {}, 0, 1
+    local placed, stage = { [id] = true }, { { id = id } }
+    while #stage > 0 do
+      for i, node in ipairs(stage) do
+        local col = (i - 1) % common.evoPerRow
+        local inRow = math.min(common.evoPerRow, #stage - (i - 1 - col))
+        node.x, node.y = col - (inRow - 1) / 2, rows + math.floor((i - 1) / common.evoPerRow)
+        nodes[#nodes + 1] = node
+        widest = math.max(widest, inRow)
+      end
+      rows = rows + math.ceil(#stage / common.evoPerRow)
+      local following = {}
+      for _, node in ipairs(stage) do
+        for _, wanted in ipairs({ true, false }) do
+          for _, to in ipairs(nextOf(node.id)) do
+            if met(to) == wanted and not placed[to] then
+              placed[to] = true
+              following[#following + 1] = { id = to, parent = node }
+            end
+          end
+        end
+      end
+      stage = following
+    end
+    return nodes, rows, widest
+  end
+
   function common.option(key, fallback)
     local ok, value = pcall(function() return mod.options:get(key) end)
     if not ok or value == nil then return fallback end

@@ -1,4 +1,4 @@
--- The three menus over the grid: what A offers on a species, the VIEW panel on
+-- The menus over the grid: what A offers on a species, the VIEW panel on
 -- SELECT, and the scene chooser inside it. Drawn by the grid screen itself: a
 -- pushed menu would become the top state and shrink the surface under it.
 local Font = require("src.render.Font")
@@ -9,7 +9,7 @@ local Theme = require("src.ui.Theme")
 
 local TEXT_X = 4
 
-return function(mod, self, common, isGen2, clip)
+return function(mod, self, common, isGen2, clip, settings)
   local game = self.game
   local FILTERS = common.filters
 
@@ -48,8 +48,11 @@ return function(mod, self, common, isGen2, clip)
       end },
   }
 
+  local evoChoice = { label = "EVO", act = function(species) self.openEvo(species) end }
+
   function self:open(species)
     if common.option("action", "menu") == "data" then return pushEntry(species) end
+    self.choices[4] = settings.evoOn() and evoChoice or nil
     self.choice = { species = species, index = 1 }
   end
 

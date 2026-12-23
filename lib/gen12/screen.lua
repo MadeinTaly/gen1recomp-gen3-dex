@@ -176,6 +176,7 @@ return function(deps)
     -- An option turned off while its feature is in use leaves nothing of it.
     local function dropDisabled()
       local hereGone = FILTERS[self.filter].id == "here" and not deps.hereOn()
+      if not deps.evoOn() then self.evo = nil end
       local typeGone = self.type ~= nil and not deps.typesOn()
       if hereGone then self.filter = 1 end
       if typeGone then self.type = nil end
@@ -193,6 +194,7 @@ return function(deps)
       local input = game.input
       if self.news then return self.updateNews() end
       if self.choice then return self.updateChoice(input) end
+      if self.evo then return self.updateEvo(input) end
       if self.pick then return self.updatePick(input) end
       if self.view then return self.updateView(input) end
       updateGrid(input)
@@ -213,6 +215,8 @@ return function(deps)
       end
       self.drawPicture(e, x, y, cell, isCursor, alpha)
     end
+
+    self.drawSpecies, self.drawCursor = drawSpecies, drawCursor -- for evo.lua
 
     local function drawCells(L, start, onScene)
       -- black rules vanish on a night scene, so there they are white
@@ -239,9 +243,11 @@ return function(deps)
 
     local function entryLine()
       local e = self.entries[self.index + 1]
+      if self.evo then e = self.evo.nodes[self.evo.at].entry end
       if not e then return Strings("NOTHING HERE") end
       -- on a list this short the number alone would name the species
-      if e.state == "unknown" and FILTERS[self.filter].id == "here" then return "-----" end
+      local short = self.evo or FILTERS[self.filter].id == "here"
+      if e.state == "unknown" and short then return "-----" end
       local number = ("%%0%dd"):format((game.data.constants or {}).dexDigits or 3):format(e.n)
       return number .. " " .. (e.state == "unknown" and "-----" or e.def.name)
     end
@@ -273,7 +279,12 @@ return function(deps)
       drawCursor(x, y, L.cell)
 
       caption(entryLine(), L.h - 22)
-      caption(Strings("SEEN %d SEL:VIEW B:EXIT", self.seen), L.h - 12)
+      if self.evo then
+        caption(Strings(#self.evo.nodes > 1 and "B:BACK" or "NO EVOLUTIONS"), L.h - 12)
+        self.drawEvo(L)
+      else
+        caption(Strings("SEEN %d SEL:VIEW B:EXIT", self.seen), L.h - 12)
+      end
 
       if self.view then self.drawView(L) end
       if self.pick then self.drawPick(L) end

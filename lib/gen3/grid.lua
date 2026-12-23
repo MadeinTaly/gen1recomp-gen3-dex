@@ -201,6 +201,8 @@ return function(common, settings, skin, layout, dex, news)
     local rows = {}
     if settings.fullOn() then rows[#rows + 1] = "skin" end
     if #self:types() > 0 then rows[#rows + 1] = "type" end
+    local e = self:current()
+    if settings.evoOn() and e and e.state ~= "unknown" then rows[#rows + 1] = "evo" end
     rows[#rows + 1] = "news"
     return rows
   end
@@ -213,8 +215,43 @@ return function(common, settings, skin, layout, dex, news)
       self:setType(common.stepType(self:types(), self.type, dir or 1))
     elseif not dir then
       self.menu = nil
-      self.news = 1
+      if row == "evo" then self:openEvo() else self.news = 1 end
     end
+  end
+
+  -- Over all 386, not the list on screen: the regional dex can lack a stage.
+  function Grid:openEvo()
+    local species = self:current().species
+    local found = dex.of(self.game)
+    local known, ids = {}, {}
+    for _, e in ipairs(dex.roster(dex.session(self.game), true)) do
+      known[e.species] = dex.state(found, e.species)
+      ids[#ids + 1] = e.species
+    end
+    local function nextOf(id)
+      local out = {}
+      for _, to in ipairs(dex.evolutions(id)) do
+        if known[to] then out[#out + 1] = to end
+      end
+      return out
+    end
+    local function met(id) return known[id] ~= "unknown" end
+    local nodes, rows = common.evoLine(species, ids, nextOf, met)
+    self.evo = { nodes = nodes, rows = rows, at = 1 }
+    for i, node in ipairs(nodes) do
+      node.species, node.state = node.id, known[node.id]
+      if node.id == species then self.evo.at = i end
+    end
+  end
+
+  function Grid:evoMove(d)
+    self.evo.at = (self.evo.at - 1 + d) % #self.evo.nodes + 1
+  end
+
+  function Grid:updateEvo(input)
+    if input:wasPressed("a") or input:wasPressed("b") then self.evo = nil; return end
+    if input:wasPressed("left") or input:wasPressed("up") then return self:evoMove(-1) end
+    if input:wasPressed("right") or input:wasPressed("down") then return self:evoMove(1) end
   end
 
   function Grid:menuMove(d)
@@ -270,11 +307,13 @@ return function(common, settings, skin, layout, dex, news)
     self.clock = self.clock + (dt or 0)
     -- back from the cart's Pokedex: what was caught there shows here
     if self.away then self.away = nil; self:rebuild() end
+    if self.evo and not settings.evoOn() then self.evo = nil end
     if self.type and not settings.typesOn() then self:setType(nil) end
     local input = self.game.input
     if not input then return end
     if self.news then return self:updateNews(input) end
     if self.menu then return self:updateMenu(input) end
+    if self.evo then return self:updateEvo(input) end
     if input:wasPressed("b") then return self:close() end
     if input:wasPressed("start") then self.menu = { row = 1 }; return end
     if input:wasPressed("select") then return self:cycleFilter() end

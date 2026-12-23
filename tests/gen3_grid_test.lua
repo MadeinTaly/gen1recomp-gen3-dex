@@ -714,6 +714,7 @@ end
 
 -- Ruby, Sapphire and Emerald search by type in their own Pokedex
 local rse
+local rseScreen
 do
   local before = GameVersion.get()
   GameVersion.set("emerald")
@@ -725,6 +726,107 @@ do
     fakeGame({ seen = { [4] = true }, caught = {} }, "emerald"))
   s:enter()
   T.eq(hasRow(s, "type"), nil, "nor a row for it")
+  rseScreen = function(dex)
+    local g = rse.data.screens.Gen3DexGrid.new(fakeGame(dex, "emerald"))
+    g:enter()
+    g.news = nil
+    return g
+  end
+end
+
+-- ------- EVO LINE, on both families
+do
+  local realEvos = Pokemon3.evolutions
+  local EVOS = {
+    [4] = { { method = 4, param = 16, target = 5 } }, [5] = { { 4, 36, 6 } },
+    [133] = { { target = 134 }, { target = 135 }, { target = 136 }, { target = 196 }, { target = 197 } },
+    [172] = { { target = 25 } }, [25] = { { target = 26 } },
+  }
+  Pokemon3.evolutions = function(species) return EVOS[species] or {} end
+  local met = { seen = { [5] = true, [25] = true, [133] = true, [135] = true, [128] = true },
+    caught = { [5] = true } }
+
+  local function check(label, s, options, schema)
+    T.check(schema and schema.default == true, label .. "EVO LINE ships on")
+    options.fullscreen = nil
+    local function open(species)
+      for i, e in ipairs(s.entries) do if e.species == species then s.index = i - 1 end end
+      press("start"); s:update(0); release()
+      local row = hasRow(s, "evo")
+      if not row then s.menu = nil; return nil end
+      s.menu.row = row
+      press("a"); s:update(0); release()
+      return s.evo
+    end
+    local function line()
+      local out = {}
+      for i, node in ipairs(s.evo.nodes) do out[i] = node.y .. ":" .. node.species .. node.state:sub(1, 1) end
+      return table.concat(out, " ")
+    end
+    T.check(open(5) ~= nil, label .. "START on a species met offers EVO LINE")
+    T.eq(s.menu, nil, label .. "in place of the menu")
+    T.eq(line(), "0:4u 1:5o 2:6u", label .. "three stages, asked from the middle one")
+    T.eq(s.evo.nodes[s.evo.at].species, 5, label .. "with the cursor on it")
+
+    -- what is drawn and written: nothing of the stages never met
+    local cells, names = {}, {}
+    local realName, realCell = Pokemon3.name, s.drawCell
+    Pokemon3.name = function(sp) names[#names + 1] = sp; return "N" .. sp end
+    s.drawCell = function(_, e) cells[#cells + 1] = e.species end
+    for i = 1, 3 do s.evo.at = i; s:drawEvo(s:frame()) end
+    Pokemon3.name, s.drawCell = realName, realCell
+    T.eq(table.concat(cells, " "), "5 5 5", label .. "only the stage met is drawn")
+    T.eq(table.concat(names, " "), "5", label .. "and named")
+
+    local index = s.index
+    s.evo.at = 1
+    press("right"); s:update(0); release()
+    T.eq(s.evo.at .. " " .. s.index, "2 " .. index, label .. "the keys move in it, not in the grid")
+    press("b"); s:update(0); release()
+    T.eq(s.evo, nil, label .. "B closes it")
+    T.check(s.open, label .. "and not the grid")
+
+    open(133)
+    T.eq(line(), "0:133s 1:135s 1:134u 1:136u 1:196u 1:197u",
+      label .. "five branches, the one met first")
+    for _, size in ipairs({ { 240, 160 }, { 540, 960 } }) do
+      s.ww, s.wh = size[1], size[2]
+      local f = s:frame()
+      local box, rects = s:evoRects(f)
+      local out = box.x < 0 or box.y < 0 or box.x + box.w > f.W or box.y + box.h > f.H
+      for _, c in ipairs(rects) do
+        if c.x < box.x or c.x + c.w > box.x + box.w then out = true end
+      end
+      T.check(not out, label .. "it fits a " .. size[1] .. "x" .. size[2] .. " window")
+    end
+    -- fingers: a cell points, off the popup closes, the grid never moves
+    local box, rects = s:evoRects(s:frame())
+    index = s.index
+    s:tap(rects[4].x + 2, rects[4].y + 2)
+    T.eq(s.evo.at, 4, label .. "a tap points at a cell")
+    s:tap(box.x - 2, box.y - 2)
+    T.eq(s.evo, nil, label .. "a tap outside closes it")
+    T.eq(s.index, index, label .. "without reaching the grid")
+
+    open(128)
+    T.eq(line(), "0:128s", label .. "a species that does not evolve is alone")
+    s.evo = nil
+    T.eq(open(1), nil, label .. "a species never met has no EVO LINE")
+
+    open(25)
+    T.eq(line(), "0:172u 1:25s 2:26u", label .. "a baby is the first stage, regional dex or not")
+    options.evo = false
+    s:update(0)
+    T.eq(s.evo, nil, label .. "EVO LINE off closes it")
+    T.eq(open(5), nil, label .. "and takes its row away")
+    options.evo = nil
+    s.ww, s.wh = nil, nil
+  end
+
+  check("frlg: ", screenWith(met), store, schemaHas(run, "evo"))
+  rse.loader.modOptions = { gen3_dex = {} }
+  check("rse: ", rseScreen(met), rse.loader.modOptions.gen3_dex, schemaHas(rse, "evo"))
+  Pokemon3.evolutions = realEvos
 end
 
 rse.release()

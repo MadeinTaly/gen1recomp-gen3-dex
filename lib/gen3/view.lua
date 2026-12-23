@@ -198,11 +198,55 @@ return function(Grid, common, settings, paint, skin, layout, dex, news)
         local name = self.type and dex.typeName(self.type) or "ANY"
         label("TYPE", x + 18, ry, TEXT)
         label(name, x + w - measure(name) - 10, ry, DIM)
+      elseif row == "evo" then
+        label("EVO LINE", x + 18, ry, TEXT)
       else
         label("WHAT'S NEW", x + 18, ry, TEXT)
       end
     end
     label("A: CHANGE   B: CLOSE", x + 10, y + h - 18, DIM)
+  end
+
+  -- The popup and, node by node, its cells: shared with touch.lua.
+  function Grid:evoRects(frame)
+    local n = self.evo.rows
+    local cell = n > 3 and 24 or 32
+    local w, h = common.evoPerRow * (cell + 4) + 20, n * (cell + 6) + 34
+    local box = { x = math.floor((frame.W - w) / 2), y = math.floor((frame.H - h) / 2), w = w, h = h }
+    local cells = {}
+    for i, node in ipairs(self.evo.nodes) do
+      cells[i] = { x = math.floor(box.x + w / 2 + node.x * (cell + 4) - cell / 2),
+        y = box.y + 8 + node.y * (cell + 6), w = cell, h = cell }
+      node.rect = cells[i]
+    end
+    return box, cells
+  end
+
+  function Grid:drawEvo(frame, skinned)
+    local box, cells = self:evoRects(frame)
+    popup(frame, skinned, box.x, box.y, box.w, box.h, 0.75)
+    local nodes = self.evo.nodes
+    love.graphics.setColor(C.line[1], C.line[2], C.line[3], 1)
+    for i, node in ipairs(nodes) do
+      if node.parent then
+        local from, to = node.parent.rect, cells[i]
+        love.graphics.line(from.x + from.w / 2, from.y + from.h, to.x + to.w / 2, to.y)
+      end
+    end
+    for i, node in ipairs(nodes) do
+      local c, under = cells[i], i == self.evo.at
+      fill(c.x, c.y, c.w, c.h, under and C.picked or C.background)
+      if node.state ~= "unknown" then self:drawCell(node, c.x, c.y, c.w, under) end
+      if under then
+        love.graphics.setColor(C.line[1], C.line[2], C.line[3], 1)
+        love.graphics.rectangle("line", c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1)
+      end
+    end
+    local at = nodes[self.evo.at]
+    local y = box.y + box.h - 24
+    label(at.state == "unknown" and "-----" or dex.name(at.species), box.x + 10, y, TEXT)
+    local hint = #nodes > 1 and "B: CLOSE" or "NO EVOLUTIONS"
+    label(hint, box.x + box.w - measure(hint) - 10, y, DIM)
   end
 
   function Grid:drawNews(frame, skinned)
@@ -294,6 +338,7 @@ return function(Grid, common, settings, paint, skin, layout, dex, news)
     self:drawCursor(L, pageStart)
     self:drawCaptions(frame, L, pageStart)
     if self.menu then self:drawMenu(frame, L.skin) end
+    if self.evo then self:drawEvo(frame, L.skin) end
     if self.news then self:drawNews(frame, L.skin) end
     love.graphics.setColor(1, 1, 1, 1)
   end

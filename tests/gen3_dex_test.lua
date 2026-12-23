@@ -2281,4 +2281,98 @@ for generation = 1, 2 do
   r.release()
 end
 
+-- ------- EVO: the evolution line, from the species menu
+
+for generation = 1, 2 do
+  local label = "gen " .. generation .. " EVO: "
+  local s, options, r, g = smallGame(generation, { "LINE2", "ALONE" }, { "FORK", "FORKC" })
+  local function open(id)
+    s.evo, s.choice = nil, nil
+    for i, e in ipairs(s.entries) do if e.def.id == id then s.index = i - 1 end end
+    press("a"); s:update()
+    for i, c in ipairs(s.choices) do if c.label == "EVO" then s.choice.index = i end end
+    press("a"); s:update()
+    return s.evo
+  end
+  local function line()
+    local out = {}
+    for i, node in ipairs(s.evo.nodes) do out[i] = node.y .. node.id end
+    return table.concat(out, " ")
+  end
+  -- which species the panel draws, the grid behind it left out
+  local function drawnOf()
+    local drawn, real = {}, s.drawSpecies
+    s.drawSpecies = function(e, x, y, cell) if e.state ~= "unknown" then
+      drawn[#drawn + 1] = e.def.id end; return real(e, x, y, cell) end
+    local text = textOf(s)
+    s.drawSpecies = real
+    return table.concat(drawn, " "), text
+  end
+
+  T.check(open("LINE2") ~= nil, label .. "the species menu opens it")
+  T.eq(line(), "0LINE1 1LINE2 2LINE3", label .. "the whole line, from any stage of it")
+  T.eq(s.evo.nodes[s.evo.at].id, "LINE2", label .. "the cursor on the species it was asked for")
+  local drawn, text = drawnOf()
+  T.eq(drawn, "LINE2", label .. "only the stage met has a picture")
+  T.check(text:find("002 FERN", 1, true) ~= nil, label .. "and a name")
+  press("right"); s:update()
+  drawn, text = drawnOf()
+  T.check(text:find("|-----|", 1, true) ~= nil and not text:find("TREE", 1, true)
+    and not text:find("003", 1, true), label .. "a stage never met has neither name nor number")
+  local index = s.index
+  T.eq(s.touchTap(0), false, label .. "a tap does not reach the grid under it")
+  press("b"); s:update()
+  T.eq(s.evo, nil, label .. "B closes it")
+  T.eq(s.index, index, label .. "with the grid where it was")
+
+  -- branches: the ones met first, or the gap would name the missing one
+  open("FORKC")
+  T.eq(line(), "0FORK 1FORKC 1FORKA 1FORKB", label .. "every branch, side by side")
+  T.eq(s.evo.nodes[2].x .. " " .. s.evo.nodes[3].x .. " " .. s.evo.nodes[4].x, "-1 0 1",
+    label .. "centred under the species they come from")
+  T.eq((drawnOf()), "FORK FORKC", label .. "the branches never met are empty")
+
+  open("ALONE")
+  T.eq(line(), "0ALONE", label .. "a species that does not evolve is alone")
+  drawn, text = drawnOf()
+  T.check(text:find("NO EVOLUTIONS", 1, true) ~= nil, label .. "and it says so")
+  for _, k in ipairs({ "left", "right", "up", "down" }) do press(k); s:update() end
+  T.eq(s.evo.at, 1, label .. "the cursor has nowhere to go")
+
+  -- a mod can write a line that loops
+  local fork = r.data.pokemon.FORKC
+  fork.evolutions = { { method = "LEVEL", level = 1, into = "FORK", species = "FORK" } }
+  T.check(open("FORKC") ~= nil and #s.evo.nodes == 4, label .. "a line that loops still ends")
+  fork.evolutions = {}
+
+  options.evo = false
+  pressed = {}; s:update()
+  T.eq(s.evo, nil, label .. "EVO LINE off closes it")
+  T.eq(open("LINE2"), nil, label .. "and the menu cannot open it")
+  T.eq(#s.choices, 3, label .. "its entry is gone")
+  options.evo = nil
+  T.check(open("LINE2") ~= nil, label .. "by default it is there")
+  r.release()
+end
+
+-- the panel stays on the surface, five branches included, on the smallest screen
+do
+  local s = smallGame(1, { "FORK" }, {})
+  local data = s.game.data.pokemon
+  data.FORK.evolutions, data.LINE2.evolutions = {}, {}
+  for i, id in ipairs({ "FORKA", "FORKB", "FORKC", "LINE1", "ALONE" }) do
+    data.FORK.evolutions[i] = { method = "LEVEL", level = 1, species = id }
+  end
+  s.openEvo("FORK")
+  local L = s.layout()
+  local G, worst, real = love.graphics, 0, love.graphics.rectangle
+  G.rectangle = function(_, x, y, w, h)
+    if x < 0 or y < 0 or x + w > L.w or y + h > L.h - 24 then worst = worst + 1 end
+  end
+  s.drawEvo(L)
+  G.rectangle = real
+  T.eq(L.w .. " " .. s.evo.rows, "160 3", "EVO: three rows on a 160-wide screen")
+  T.eq(worst, 0, "EVO: and no cell off it")
+end
+
 T.finish("gen3_dex")

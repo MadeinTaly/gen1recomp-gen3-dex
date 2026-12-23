@@ -60,13 +60,14 @@ local function gen12(mod, lib, common)
   local backdrop = lib("gen12/backdrop")
   local news = lib("gen12/news")
   local menus = lib("gen12/menus")
+  local evo = lib("gen12/evo")
   local touch = lib("gen12/touch")
 
   local dex = lib("gen12/dex")
   local newScreen = lib("gen12/screen")({
     common = common, surface = surface, dex = dex, clip = clip,
     here = function() return dex.here(mod) end, hereOn = settings.hereOn,
-    typesOn = settings.typesOn,
+    typesOn = settings.typesOn, evoOn = settings.evoOn,
     attach = function(screen)
       screen.gridChoice, screen.setGridChoice = settings.gridChoice, settings.setGridChoice
       pictures.attach(screen, settings, colours)
@@ -74,7 +75,8 @@ local function gen12(mod, lib, common)
       menuIcons(screen, surface.isGen2, settings, pictures, colours)
       backdrop(mod, screen, common, scenes, tiles)
       news(screen, common, clip)
-      menus(mod, screen, common, surface.isGen2, clip)
+      menus(mod, screen, common, surface.isGen2, clip, settings)
+      evo(screen, common, dex, surface)
       touch.attach(mod, screen, surface)
     end,
   })

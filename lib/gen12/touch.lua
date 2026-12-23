@@ -39,11 +39,15 @@ function touch.attach(mod, self, surface)
     return x, y
   end
 
+  local function popup()
+    return self.news or self.choice or self.evo or self.pick or self.view
+  end
+
   -- Both answer true when they did something, so the hook knows whether to
   -- consume the event.
   function self.pageBy(dir)
     -- a popup owns the finger as it owns the keys
-    if self.news or self.choice or self.pick or self.view then
+    if popup() then
       local button
       if self.news then button = dir > 0 and "right" or "left"
       else button = dir > 0 and "down" or "up" end
@@ -61,7 +65,7 @@ function touch.attach(mod, self, surface)
 
   -- The first tap only moves the cursor; the second, on the same cell, is A.
   function self.touchTap(slot)
-    if self.news or self.choice or self.pick or self.view then return false end
+    if popup() then return false end
     local index = self.pageStart() + slot
     local e = self.entries[index + 1]
     if not e then return false end

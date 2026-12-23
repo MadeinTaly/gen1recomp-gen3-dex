@@ -42,6 +42,16 @@ return function(Grid, settings, layout)
     return true
   end
 
+  -- on a cell it points; off the popup it closes, as there may be no B
+  function Grid:tapEvo(x, y)
+    local box, cells = self:evoRects(self:frame())
+    if not inside(box, x, y) then self.evo = nil; return true end
+    for i, cell in ipairs(cells) do
+      if inside(cell, x, y) then self.evo.at = i end
+    end
+    return true
+  end
+
   function Grid:tapButton(id)
     if id == "prev" then self:page(-1)
     elseif id == "next" then self:page(1)
@@ -53,6 +63,7 @@ return function(Grid, settings, layout)
   function Grid:tap(x, y)
     if self.news then return self:nextNews() end
     if self.menu then return self:tapMenu(x, y) end
+    if self.evo then return self:tapEvo(x, y) end
     local L = self:layout()
     if y < L.head then self.menu = { row = 1 }; return true end
     for _, b in ipairs(L.buttons or {}) do
@@ -80,6 +91,13 @@ return function(Grid, settings, layout)
     if math.abs(travel) < MENU_STEP then return false end
     local dir = travel < 0 and 1 or -1
     if across then self:menuAct(dir) else self:menuMove(dir) end
+    return true
+  end
+
+  function Grid:dragEvo(dx, dy)
+    local travel = math.abs(dy) > math.abs(dx) and dy or dx
+    if math.abs(travel) < MENU_STEP then return false end
+    self:evoMove(travel < 0 and 1 or -1)
     return true
   end
 
@@ -115,8 +133,9 @@ return function(Grid, settings, layout)
   end
 
   function Grid:drag(f, x, y)
-    if self.menu or self.news then
-      local act = self.menu and self.dragMenu or self.dragNews
+    local act = self.menu and self.dragMenu or self.news and self.dragNews
+      or self.evo and self.dragEvo
+    if act then
       if act(self, x - f.ax, y - f.ay) then f.ax, f.ay = x, y end
       return
     end

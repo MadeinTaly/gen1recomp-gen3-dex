@@ -31,6 +31,7 @@ return function(mod, common)
       choices = { { "ALL", "all" }, { "ONE", "one" }, { "OFF", "off" } } },
     { key = "cry", label = "CRY ON CURSOR", type = "toggle", default = true },
     { key = "card", label = "DATA CARD", type = "toggle", default = true },
+    { key = "evo", label = "EVO LINE", type = "toggle", default = true },
   }
   if hasTypes then
     rows[#rows + 1] = { key = "types", label = "TYPE FILTER", type = "toggle", default = true }
@@ -57,6 +58,7 @@ return function(mod, common)
   end
 
   function settings.typesOn() return hasTypes and option("types", true) ~= false end
+  function settings.evoOn() return option("evo", true) ~= false end
   function settings.cardOn() return option("card", true) ~= false end
   function settings.fullOn() return option("fullscreen", true) ~= false end
   function settings.touchOn() return option("touch", true) ~= false end

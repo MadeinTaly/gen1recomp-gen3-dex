@@ -14,6 +14,7 @@ return {
       "SELECT cycles ALL / OWNED / MISSING / SEEN ONLY, which is the fastest way to see what you are still short of",
       "HERE FILTER (on by default, Gen 1 and Gold): SHOW also offers HERE, the wild species of the map you are on",
       "TYPE FILTER (on by default): only one type, among the species already met, on top of whatever the filter lists; not on Ruby, Sapphire and Emerald, whose own Pokedex searches by type",
+      "EVO LINE (on by default): the evolution line of a species, branches included, from the species menu (START on Gen 3); a stage never met is an empty box",
       "GRID BIG asks the renderer for a 320x288 surface so a 56x56 battle pic draws at scale 1, undamaged",
       "on Gold, GRID BIG draws the same 320x288 grid through Gold's own widescreen contract (drawsWidescreen/drawWidescreen) instead of uiSize()",
       "on Ruby, Sapphire, Emerald, FireRed and LeafGreen: a grid of the cart's own icons beside the cart's Pokedex, FULL SCREEN laid out from the window (an upright phone included), touch, pinch and wheel zoom down to the cart's own Pokedex pictures at scale 1 and 2, and a DATA CARD playing the selected Pokemon's front animation on Emerald, and seven skins chosen on the screen with START or a tap on the header",
