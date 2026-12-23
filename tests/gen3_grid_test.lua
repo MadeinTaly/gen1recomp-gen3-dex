@@ -734,6 +734,36 @@ do
   end
 end
 
+-- ------- every cart: opens, draws, and answers every key
+for _, cart in ipairs({ "ruby", "sapphire", "emerald", "firered", "leafgreen" }) do
+  local before = GameVersion.get()
+  GameVersion.set(cart)
+  local r = T.sdk.loadMod(DIR, { generation = 3, data = T.sdk.gen3Data() })
+  T.eq(r.mod and r.mod.state, "loaded", cart .. ": loads")
+  local frlg = cart == "firered" or cart == "leafgreen"
+  T.eq(schemaHas(r, "types") ~= nil, frlg, cart .. ": TYPE FILTER only where the cart has no search")
+  local g = r.data.screens.Gen3DexGrid.new(
+    fakeGame({ seen = { [4] = true, [252] = true }, caught = { [4] = true } }, cart))
+  -- the stub's quads have no methods
+  local realQuad = love.graphics.newQuad
+  love.graphics.newQuad = function() return { setViewport = function() end } end
+  local ok, err = pcall(function()
+    g:enter()
+    -- a full round of the keys, three times, from wherever the last one led
+    for _ = 1, 3 do
+      for _, key in ipairs({ "a", "start", "down", "a", "right", "b", "select", "l", "r", "up", "left", "b" }) do
+        if g.open == false then g:enter() end
+        press(key); g:update(0); release()
+        g:drawFrame(g:frame())
+      end
+    end
+  end)
+  love.graphics.newQuad = realQuad
+  GameVersion.set(before)
+  T.check(ok, cart .. ": no key or frame fails (" .. tostring(err) .. ")")
+  r.release()
+end
+
 -- ------- EVO LINE, on both families
 do
   local realEvos = Pokemon3.evolutions
