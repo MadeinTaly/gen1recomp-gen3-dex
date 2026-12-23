@@ -268,8 +268,26 @@ do
   package.loaded["src.ui.game3.screens"] = { get = function() return poke end }
 
   local s = screenWith({ seen = { [4] = true, [5] = true }, caught = { [4] = true }, owned = {} })
-  s:move(1)
-  local entry = s:current()
+  local audio = package.loaded["src.core.game3.audio"]
+  local cries = {}
+  package.loaded["src.core.game3.audio"] = {
+    playCry = function(species) cries[#cries + 1] = species end,
+  }
+  local function at(state)
+    for i, e in ipairs(s.entries) do
+      if e.state == state then s.index = i - 1; return e end
+    end
+  end
+  T.check(at("unknown") ~= nil, "the list has a species never met")
+  s:announce()
+  s:openEntry()
+  T.eq(#cries, 0, "a species never met does not cry")
+  T.eq(poke.screen, "mode_select", "nor has a page: the cart's own menu stays")
+  local entry = at("owned")
+  s:announce()
+  T.eq(cries[1], entry.species, "a caught one cries")
+  package.loaded["src.core.game3.audio"] = audio
+  poke.shown = nil
   s:openEntry()
   package.loaded["src.ui.game3.screens"] = realScreens
 

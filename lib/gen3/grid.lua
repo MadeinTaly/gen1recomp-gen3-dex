@@ -145,7 +145,8 @@ return function(common, settings, skin, layout, dex, news)
   function Grid:announce()
     if common.option("cry", true) == false then return end
     local e = self:current()
-    if not e then return end
+    -- the cart keeps the cry of a species never met to itself
+    if not e or e.state == "unknown" then return end
     pcall(function()
       require("src.core.game3.audio").playCry(e.species, { noDuck = true })
     end)
@@ -166,7 +167,8 @@ return function(common, settings, skin, layout, dex, news)
     pcall(Pokedex.show, dex.of(self.game), { session = session })
     self.away = true
     pcall(function()
-      if Pokedex.selectedSpecies == nil then return end
+      -- never met: the cart has no page for it, so its own menu stays up
+      if Pokedex.selectedSpecies == nil or e.state == "unknown" then return end
       Pokedex.selectedSpecies = e.species
       Pokedex.mode = self.national and "national" or "kanto"
       Pokedex.currentOrder = self.national and "numerical_national" or "numerical_kanto"
