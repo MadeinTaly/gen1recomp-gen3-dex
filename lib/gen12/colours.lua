@@ -51,17 +51,20 @@ return function(isGen2)
   local function shadedCanvas(img, quad, w, h, shader)
     local canvas = canvasFor(w, h)
     if not canvas then return nil end
+    local g = love.graphics
+    -- pop puts the engine's own canvas back, even after a failed draw: a bare
+    -- setCanvas() would send the rest of the frame to the window
+    if not pcall(g.push, "all") then return nil end
     local drew = pcall(function()
-      local g = love.graphics
-      g.push("all")
       g.setCanvas(canvas)
+      -- on Gold the screen's scale and offset are still on the stack
+      g.origin()
       g.clear(0, 0, 0, 0)
       g.setShader(shader)
       g.setColor(1, 1, 1, 1)
       if quad then g.draw(img, quad, 0, 0) else g.draw(img, 0, 0) end
-      g.pop()
     end)
-    pcall(love.graphics.setCanvas)
+    pcall(g.pop)
     return drew and canvas or nil
   end
 

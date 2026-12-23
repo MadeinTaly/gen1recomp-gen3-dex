@@ -1958,6 +1958,43 @@ do
   pressed = {}
 end
 
+-- ------- a faded picture leaves the engine's canvas and transform alone
+--
+-- The engine draws screens into a canvas of its own, and Gold scales and moves
+-- them on top of that. The fade goes through a second canvas.
+do
+  local G = love.graphics
+  local real, fxShader, fxSend = {}, PaletteFX.shader, PaletteFX.sendColors
+  for _, k in ipairs({ "push", "pop", "origin", "setCanvas", "draw" }) do real[k] = G[k] end
+  local state, saved, drawn = { canvas = "engine", moved = true }, {}, {}
+  G.push = function() saved[#saved + 1] = { canvas = state.canvas, moved = state.moved } end
+  G.pop = function() state = table.remove(saved) end
+  G.origin = function() state.moved = false end
+  G.setCanvas = function(c) state.canvas = c end
+  local broken = false
+  G.draw = function(img)
+    if broken and img == "pic" then error("no") end
+    drawn[#drawn + 1] = { img = img, canvas = state.canvas, moved = state.moved }
+  end
+  PaletteFX.shader = function() return {} end
+  PaletteFX.sendColors = function() end
+  local colours = assert(loadfile(DIR .. "/lib/gen12/colours.lua"))()(function() return true end)
+  local pic = { image = "pic", w = 56, h = 56 }
+  colours.draw(pic, 0, 0, 1, { 1, 2, 3, 4 }, 0.3)
+  local canvasAfter, first, second = state.canvas, drawn[1], drawn[2]
+  broken = true
+  colours.draw(pic, 0, 0, 1, { 1, 2, 3, 4 }, 0.3)
+  local depth, canvasAfterError = #saved, state.canvas
+  for k, fn in pairs(real) do G[k] = fn end
+  PaletteFX.shader, PaletteFX.sendColors = fxShader, fxSend
+  T.eq(first.moved, false, "the picture is drawn at the corner of its own canvas")
+  T.eq(second.canvas, "engine", "and the faded one on the engine's")
+  T.eq(second.moved, true, "where the screen put it")
+  T.eq(canvasAfter, "engine", "which stays the target for the rest of the frame")
+  T.eq(depth, 0, "a draw that fails leaves nothing pushed")
+  T.eq(canvasAfterError, "engine", "nor another canvas")
+end
+
 -- ------- on Gold, CLASSIC after BIG is not where BIG was
 --
 -- BIG scales itself and records how; CLASSIC is scaled by the engine, so the
