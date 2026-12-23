@@ -1,10 +1,9 @@
 # Changelog
 
-## 0.24.0-beta.1 -- HERE, TYPE, SORT and the evolution line
+## 0.24.0 -- HERE, TYPE, SORT and the evolution line
 
-**This is a prerelease.** Everything below is checked in the suite and none of
-it has been played in the real game yet, on any version. The launcher does not
-offer it as an update: Launcher, MODS, this mod, Versions, the one marked `pre`.
+Checked by the test suite, not yet played through in the game: if something looks
+wrong, open an issue.
 
 Four new things, each on by default and each with its own option to take it
 away. None of them says anything about a species you have never met.
