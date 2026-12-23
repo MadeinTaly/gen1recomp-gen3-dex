@@ -32,6 +32,7 @@ return function(mod, common)
         { "ALWAYS", "always" },
         { "OFF", "off" },
       } },
+    { key = "here", label = "HERE FILTER", type = "toggle", default = true },
   })
 
   local settings = {}
@@ -52,6 +53,8 @@ return function(mod, common)
 
   function settings.fullOn() return option("fullscreen", false) == true end
   function settings.touchOn() return option("touch", false) == true end
+
+  function settings.hereOn() return option("here", true) == true end
 
   function settings.animMode() return option("anim", "all") or "all" end
 

@@ -2108,6 +2108,21 @@ for generation = 1, 2 do
     T.check(all:find("|-----|", 1, true) ~= nil, label .. "with neither name nor number (" .. all .. ")")
   end
 
+  -- HERE FILTER: on by default (all of the above), and off it leaves nothing
+  local options = hereRun.loader.modOptions.gen3_dex
+  local live = show("here")
+  live.index = 1
+  options.here = false
+  pressed = {}; live:update()
+  T.eq(hereRun.loader.exports.gen3_dex.filters[live.filter].id, "all",
+    label .. "HERE switched off while in use goes back to ALL")
+  T.eq(#live.entries, 3, label .. "with the whole dex")
+  T.eq(live.index, 0, label .. "from the first cell")
+  T.eq(show("here"), nil, label .. "and SHOW no longer offers it")
+  options.here = true
+  T.check(show("here") ~= nil, label .. "switched on it is back")
+  options.here = nil
+
   world.map.id = "FIX_TOWN"
   T.eq(show("here"), nil, label .. "HERE is stepped over on a map without wild Pokemon")
   world.map.id = "FIX_ROUTE"

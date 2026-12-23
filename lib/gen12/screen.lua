@@ -35,7 +35,8 @@ return function(deps)
       filter = 1,
     }
 
-    self.here = deps.here
+    -- nil where HERE has nothing to show, or is switched off
+    function self.here() return deps.hereOn() and deps.here() or nil end
 
     function self.rebuild()
       local filter = FILTERS[self.filter].id
@@ -159,7 +160,16 @@ return function(deps)
       end
     end
 
+    -- An option turned off while its feature is in use leaves nothing of it.
+    local function dropDisabled()
+      if FILTERS[self.filter].id == "here" and not deps.hereOn() then
+        self.filter, self.index = 1, 0
+        self.rebuild()
+      end
+    end
+
     function self:update()
+      dropDisabled()
       -- counted on the logic step, not per drawn frame: a 120Hz phone would
       -- animate at twice the speed
       self.sceneTick = self.sceneTick + 1
