@@ -1899,6 +1899,45 @@ do
   store.touch, store.grid = false, "big"
 end
 
+-- ------- the species menu owns the finger, as VIEW does
+do
+  local g = fakeGame(3, 0)
+  local tapped = {}
+  g.input.sourcePress = function(_, btn) tapped[#tapped + 1] = btn end
+  g.input.sourceRelease = function() end
+  local s = factory.new(g)
+  s:open(s.entries[1].def.id)
+  T.check(s.touchTap(1) == false, "a tap does not reach the grid under the menu")
+  T.eq(s.index, 0, "so the cursor stays on the species the menu is about")
+  T.check(s.pageBy(1) == true, "a drag belongs to the menu")
+  T.eq(tapped[1], "down", "and moves its cursor")
+end
+
+-- ------- the finger that held still during a pinch is not a tap
+do
+  local g = fakeGame(3, 0)
+  local s = factory.new(g)
+  g.stack.top = function() return s end
+  s.toUI = function(x, y) return x, y end
+  store.touch, store.grid = true, "classic"
+  local x, y = s.cellRect(1)
+  local function finger(id, phase, dx)
+    return loader.hooks:call("input.pointer", function() return false end, g,
+      { id = id, phase = phase, gameX = x + 4 + dx, gameY = y + 4, insideGame = true })
+  end
+  s.index = 0
+  finger("still", "pressed", 0)
+  finger("moving", "pressed", 40)
+  finger("moving", "moved", 60)
+  finger("moving", "released", 60)
+  finger("still", "released", 0)
+  T.eq(s.index, 0, "lifting it leaves the cursor alone")
+  finger("next", "pressed", 0)
+  finger("next", "released", 0)
+  T.eq(s.index, 1, "and the next tap works")
+  store.touch, store.grid = false, "big"
+end
+
 -- ------- on Gold, CLASSIC after BIG is not where BIG was
 --
 -- BIG scales itself and records how; CLASSIC is scaled by the engine, so the
