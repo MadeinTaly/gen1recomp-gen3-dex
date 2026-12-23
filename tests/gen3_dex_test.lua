@@ -1938,6 +1938,26 @@ do
   store.touch, store.grid = false, "big"
 end
 
+-- ------- UP, DOWN and START keep the column over a short last row
+do
+  local s = factory.new(fakeGame(#ordered, 0))
+  local e = s.entries[1]
+  s.entries = {}
+  for i = 1, 23 do s.entries[i] = e end   -- 5 columns, 3 in the last row
+  local function go(k, from) s.index = from; press(k); s:update(); return s.index end
+  T.eq(go("up", 1), 21, "UP from the top lands under the same column")
+  T.eq(go("down", 21), 1, "and DOWN comes back to it")
+  T.eq(go("up", 4), 19, "a column the last row lacks stops one row higher")
+  T.eq(go("down", 19), 4, "and DOWN skips the hole")
+  T.eq(go("start", 2), 22, "START jumps a page")
+  s.entries = { e, e, e }
+  T.eq(go("down", 1), 1, "one short row: DOWN has nowhere to go")
+  T.eq(go("start", 1), 1, "nor has START")
+  s.entries = {}
+  T.eq(go("down", 0), 0, "and an empty list is left alone")
+  pressed = {}
+end
+
 -- ------- on Gold, CLASSIC after BIG is not where BIG was
 --
 -- BIG scales itself and records how; CLASSIC is scaled by the engine, so the

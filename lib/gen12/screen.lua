@@ -123,9 +123,15 @@ return function(deps)
 
     -- ------- input
 
+    -- Wraps in its own column, past the holes of a short last row.
+    local function moveRows(step)
+      local n, cols = #self.entries, surface.cols(self.layout())
+      local slots = math.ceil(n / cols) * cols
+      repeat self.index = (self.index + step * cols) % slots until self.index < n
+    end
+
     local function updateGrid(input)
       local n = #self.entries
-      local cols = surface.cols(self.layout())
       if input:wasPressed("b") then
         game.stack:pop()
       elseif input:wasPressed("select") then
@@ -137,11 +143,11 @@ return function(deps)
       elseif input:wasPressed("right") then
         self.index = (self.index + 1) % n
       elseif input:wasPressed("up") then
-        self.index = (self.index - cols) % n
+        moveRows(-1)
       elseif input:wasPressed("down") then
-        self.index = (self.index + cols) % n
+        moveRows(1)
       elseif input:wasPressed("start") then
-        self.index = (self.index + self.perPage()) % n
+        moveRows(surface.rows(self.layout()))
       elseif input:wasPressed("a") then
         local e = self.entries[self.index + 1]
         if e.state ~= "unknown" then self:open(e.def.id) end
